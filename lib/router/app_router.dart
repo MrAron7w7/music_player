@@ -5,6 +5,7 @@ import '../presentation/navigation/main_scaffold.dart';
 import '../presentation/screens/album_detail_screen.dart';
 import '../presentation/screens/artist_screen.dart';
 import '../presentation/screens/advanced_cache_screen.dart';
+import '../presentation/screens/library_backup_screen.dart';
 import '../presentation/screens/charts_screen.dart';
 import '../presentation/screens/downloads_screen.dart';
 import '../presentation/screens/genre_screen.dart';
@@ -70,6 +71,11 @@ final appRouter = GoRouter(
       path: '/settings/cache',
       pageBuilder: (context, state) =>
           _slideUp(context, state, const AdvancedCacheScreen()),
+    ),
+    GoRoute(
+      path: '/settings/backup',
+      pageBuilder: (context, state) =>
+          _slideUp(context, state, const LibraryBackupScreen()),
     ),
     GoRoute(
       path: '/now-playing',

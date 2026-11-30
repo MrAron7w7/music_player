@@ -178,6 +178,32 @@ class DownloadService {
     _emit();
   }
 
+  /// Refreshes in-memory entries after a validated backup restore without
+  /// deleting unrelated files or records during the restore transaction.
+  Future<void> reloadFromStorage() async {
+    final loaded = <String, DownloadEntry>{};
+    for (final value in box.values) {
+      if (value is! Map) continue;
+      try {
+        final entry = DownloadEntry.fromJson(Map<String, dynamic>.from(value));
+        final file = _fileFor(entry.song.id, entry.extension);
+        final length = await file.length();
+        if (length >= minValidBytes &&
+            length <= maxFileBytes &&
+            (entry.expectedBytes == null || length == entry.expectedBytes)) {
+          loaded[entry.song.id] = entry;
+        }
+      } catch (_) {
+        // Un archivo ajeno o incompatible se deja intacto; la vista usa solo
+        // las descargas que sí existen y pasan sus límites de integridad.
+      }
+    }
+    _entries
+      ..clear()
+      ..addAll(loaded);
+    _emit();
+  }
+
   Future<bool> _networkAllowsDownload() async {
     if (!wifiOnly()) return true;
     try {

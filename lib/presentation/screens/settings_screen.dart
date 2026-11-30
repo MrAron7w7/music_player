@@ -653,6 +653,18 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
             _SettingsSection(
+              title: 'COPIA DE SEGURIDAD',
+              children: [
+                _SettingsTile(
+                  icon: Icons.backup_outlined,
+                  title: 'Respaldar biblioteca',
+                  subtitle: 'Exportar o restaurar música y descargas',
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push('/settings/backup'),
+                ),
+              ],
+            ),
+            _SettingsSection(
               title: 'CACHÉ AVANZADA',
               children: [
                 _SettingsTile(

@@ -219,17 +219,16 @@ class GlassSnackBar {
     Duration duration = const Duration(seconds: 3),
     SnackBarAction? action,
   }) => SnackBar(
-    content: GlassSurface(
-      radius: 18,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    content: DefaultTextStyle.merge(
+      style: const TextStyle(color: Colors.white),
       child: content,
     ),
     duration: duration,
     behavior: SnackBarBehavior.floating,
     action: action,
-    backgroundColor: Colors.transparent,
-    elevation: 0,
-    padding: EdgeInsets.zero,
+    backgroundColor: const Color(0xFF202124),
+    elevation: 6,
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
   );

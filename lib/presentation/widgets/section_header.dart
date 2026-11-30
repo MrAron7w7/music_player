@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/glass/glass_components.dart';
-
 class SectionHeader extends StatelessWidget {
   const SectionHeader(
     this.title, {
@@ -54,12 +52,18 @@ class SectionHeader extends StatelessWidget {
           ),
           if (trailing != null) trailing!,
           if (action.isNotEmpty)
-            GlassPill(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: TextButton(
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: onTap,
-                child: Text(action),
+            TextButton.icon(
+              onPressed: onTap,
+              iconAlignment: IconAlignment.end,
+              icon: const Icon(Icons.arrow_forward_rounded, size: 15),
+              label: Text(action),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                visualDensity: VisualDensity.compact,
+                textStyle: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
         ],

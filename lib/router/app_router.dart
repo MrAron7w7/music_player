@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../presentation/navigation/main_scaffold.dart';
 import '../presentation/screens/album_detail_screen.dart';
 import '../presentation/screens/artist_screen.dart';
+import '../presentation/screens/advanced_cache_screen.dart';
 import '../presentation/screens/charts_screen.dart';
 import '../presentation/screens/downloads_screen.dart';
 import '../presentation/screens/genre_screen.dart';
@@ -65,6 +66,11 @@ final appRouter = GoRouter(
   initialLocation: '/',
   routes: [
     GoRoute(path: '/', builder: (c, s) => const MainScaffold()),
+    GoRoute(
+      path: '/settings/cache',
+      pageBuilder: (context, state) =>
+          _slideUp(context, state, const AdvancedCacheScreen()),
+    ),
     GoRoute(
       path: '/now-playing',
       pageBuilder: (context, state) =>

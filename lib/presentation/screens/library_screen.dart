@@ -134,7 +134,6 @@ class LibraryScreen extends ConsumerWidget {
                   ),
                   detailLabel: favoriteDuration.hoursMinutes,
                   icon: Icons.favorite_rounded,
-                  gradient: const [Color(0xFFE84393), Color(0xFF8E2DE2)],
                   coverUrl: favoriteCover,
                   onTap: () => context.push('/library/favorites'),
                 ),
@@ -152,7 +151,6 @@ class LibraryScreen extends ConsumerWidget {
                     'canciones',
                   ),
                   icon: Icons.queue_music_rounded,
-                  gradient: const [Color(0xFF2563EB), Color(0xFF7C3AED)],
                   coverUrl: playlistCover,
                   onTap: () => context.push('/library/playlists'),
                 ),
@@ -168,7 +166,6 @@ class LibraryScreen extends ConsumerWidget {
                   ),
                   detailLabel: historyDuration.hoursMinutes,
                   icon: Icons.history_rounded,
-                  gradient: const [Color(0xFFF2994A), Color(0xFFEB5757)],
                   coverUrl: historyCover,
                   onTap: () => context.push('/library/history'),
                 ),
@@ -186,7 +183,6 @@ class LibraryScreen extends ConsumerWidget {
                       ? 'Sin conexión'
                       : downloadDuration.hoursMinutes,
                   icon: Icons.download_done_rounded,
-                  gradient: const [Color(0xFF0F766E), Color(0xFF0EA5A4)],
                   coverUrl: downloadCover,
                   onTap: () => context.push('/downloads'),
                 ),
@@ -209,7 +205,6 @@ class _LibrarySectionCard extends StatelessWidget {
     required this.countLabel,
     required this.detailLabel,
     required this.icon,
-    required this.gradient,
     required this.onTap,
     this.coverUrl,
   });
@@ -219,26 +214,20 @@ class _LibrarySectionCard extends StatelessWidget {
   final String countLabel;
   final String detailLabel;
   final IconData icon;
-  final List<Color> gradient;
   final String? coverUrl;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(28),
+      color: colors.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Ink(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: gradient,
-            ),
-          ),
+          decoration: BoxDecoration(color: colors.surfaceContainerHigh),
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -254,24 +243,14 @@ class _LibrarySectionCard extends StatelessWidget {
               DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
                     colors: [
-                      gradient.first.withValues(alpha: .70),
-                      gradient.last.withValues(alpha: .94),
+                      Colors.black.withValues(alpha: .08),
+                      Colors.black.withValues(alpha: .35),
+                      Colors.black.withValues(alpha: .90),
                     ],
-                  ),
-                ),
-              ),
-              Positioned(
-                right: -34,
-                top: -34,
-                child: Container(
-                  width: 130,
-                  height: 130,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white.withValues(alpha: .08),
+                    stops: const [0, .38, 1],
                   ),
                 ),
               ),
@@ -283,11 +262,11 @@ class _LibrarySectionCard extends StatelessWidget {
                     Row(
                       children: [
                         Container(
-                          width: 42,
-                          height: 42,
+                          width: 38,
+                          height: 38,
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: .17),
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(12),
                             border: Border.all(
                               color: Colors.white.withValues(alpha: .14),
                             ),
@@ -301,8 +280,9 @@ class _LibrarySectionCard extends StatelessWidget {
                             vertical: 5,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: .20),
+                            color: Colors.black.withValues(alpha: .38),
                             borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: Colors.white24),
                           ),
                           child: Text(
                             detailLabel,
@@ -322,7 +302,7 @@ class _LibrarySectionCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 23,
+                        fontSize: 21,
                         height: 1.05,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -.7,

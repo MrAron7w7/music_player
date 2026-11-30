@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -16,11 +16,9 @@ import '../../core/utils/notification_permissions.dart';
 import '../../core/utils/helpers.dart';
 import '../../data/repositories/music_repository.dart';
 import '../../data/services/update_service.dart';
-import '../../providers/cache_providers.dart';
 import '../../providers/downloads_providers.dart';
 import '../../providers/library_providers.dart';
 import '../../providers/music_providers.dart';
-import '../../providers/navigation_providers.dart';
 import '../../providers/player_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../../providers/update_providers.dart';
@@ -217,125 +215,6 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
-  Future<bool> _confirmClearCache(BuildContext context, String title) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => GlassDialog(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            const Text('Esta acción no se puede deshacer. ¿Deseas continuar?'),
-            const SizedBox(height: 22),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: const Text('Cancelar'),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: () => Navigator.pop(dialogContext, true),
-                  child: const Text('Borrar'),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-    return confirmed == true;
-  }
-
-  Future<void> _clearSmartCache(BuildContext context, WidgetRef ref) async {
-    if (!await _confirmClearCache(context, 'Borrar toda la caché')) return;
-    await ref.read(appCacheProvider).clear();
-    await ref.read(audioCacheProvider).clear();
-    await DefaultCacheManager().emptyCache();
-    clearAlbumColorCache();
-    PaintingBinding.instance.imageCache.clear();
-    PaintingBinding.instance.imageCache.clearLiveImages();
-    ref.invalidate(cacheUsageProvider);
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Caché inteligente limpiada')));
-  }
-
-  Future<void> _clearAudioCache(BuildContext context, WidgetRef ref) async {
-    if (!await _confirmClearCache(context, 'Borrar caché de audio')) return;
-    await ref.read(audioCacheProvider).clear();
-    ref.invalidate(cacheUsageProvider);
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Caché de audio eliminada')));
-  }
-
-  Future<void> _clearCovers(BuildContext context, WidgetRef ref) async {
-    if (!await _confirmClearCache(context, 'Borrar portadas en caché')) return;
-    await DefaultCacheManager().emptyCache();
-    PaintingBinding.instance.imageCache.clear();
-    PaintingBinding.instance.imageCache.clearLiveImages();
-    ref.invalidate(cacheUsageProvider);
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Portadas en caché eliminadas')),
-    );
-  }
-
-  Future<void> _clearMetadata(BuildContext context, WidgetRef ref) async {
-    if (!await _confirmClearCache(context, 'Borrar metadatos en caché')) return;
-    await ref.read(appCacheProvider).clear();
-    clearAlbumColorCache();
-    ref.invalidate(cacheUsageProvider);
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Metadatos en caché eliminados')),
-    );
-  }
-
-  Future<void> _selectCacheLimit(BuildContext context, WidgetRef ref) async {
-    const options = <(String, int)>[
-      ('250 MB', 250 * 1024 * 1024),
-      ('500 MB', 500 * 1024 * 1024),
-      ('1 GB', 1024 * 1024 * 1024),
-      ('Ilimitado', 0),
-    ];
-    final current = ref.read(audioCacheLimitProvider);
-    final selected = await showModalBottomSheet<int>(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const ListTile(title: Text('Límite de caché de audio')),
-            for (final option in options)
-              ListTile(
-                title: Text(option.$1),
-                trailing: current == option.$2
-                    ? const Icon(Icons.check_rounded)
-                    : null,
-                onTap: () => Navigator.pop(sheetContext, option.$2),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (selected == null) return;
-    ref.read(audioCacheLimitProvider.notifier).state = selected;
-    await ref
-        .read(localRepositoryProvider)
-        .settings
-        .put('audioCacheLimitBytes', selected);
-    ref.read(audioCacheProvider).setLimitBytes(selected);
-    await ref.read(audioCacheProvider).enforceLimit();
-    ref.invalidate(cacheUsageProvider);
-  }
-
   Future<void> _clearDownloads(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -442,12 +321,6 @@ class SettingsScreen extends ConsumerWidget {
       0,
       (total, entry) => total + entry.bytes,
     );
-    final cacheLimit = ref.watch(audioCacheLimitProvider);
-    // El escaneo de caché recorre audio, portadas y metadatos. Solo tiene
-    // sentido cuando Ajustes está visible.
-    final usage = ref.watch(selectedTabProvider) == 3
-        ? ref.watch(cacheUsageProvider).valueOrNull
-        : null;
     final profilePhoto = ref.watch(profilePhotoProvider);
     return Scaffold(
       body: SafeArea(
@@ -783,54 +656,12 @@ class SettingsScreen extends ConsumerWidget {
               title: 'CACHÉ AVANZADA',
               children: [
                 _SettingsTile(
-                  icon: Icons.storage_rounded,
-                  title: 'Límite de caché de audio',
-                  subtitle: cacheLimit == 0
-                      ? 'Ilimitado'
-                      : formatBytes(cacheLimit),
+                  icon: Icons.tune_rounded,
+                  title: 'Administrar caché',
+                  subtitle:
+                      'Consultar el espacio y gestionar archivos temporales',
                   trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => _selectCacheLimit(context, ref),
-                ),
-                _SettingsTile(
-                  icon: Icons.data_usage_rounded,
-                  title: 'Uso actual',
-                  subtitle: usage == null
-                      ? 'Calculando…'
-                      : 'Audio ${formatBytes(usage.audioBytes)} · '
-                            'Portadas ${formatBytes(usage.coverBytes)} · '
-                            'Metadatos ${formatBytes(usage.metadataBytes)}',
-                ),
-                _SettingsTile(
-                  icon: Icons.audio_file_outlined,
-                  title: 'Borrar solo audio',
-                  subtitle: usage == null
-                      ? 'Archivos de reproducción reciente'
-                      : '${formatBytes(usage.audioBytes)} en '
-                            '${usage.audioFiles} archivos',
-                  onTap: () => _clearAudioCache(context, ref),
-                ),
-                _SettingsTile(
-                  icon: Icons.image_outlined,
-                  title: 'Borrar solo portadas',
-                  subtitle: usage == null
-                      ? 'Imágenes de álbumes y playlists'
-                      : formatBytes(usage.coverBytes),
-                  onTap: () => _clearCovers(context, ref),
-                ),
-                _SettingsTile(
-                  icon: Icons.description_outlined,
-                  title: 'Borrar solo metadatos',
-                  subtitle: usage == null
-                      ? 'Búsquedas, letras y colores'
-                      : '${formatBytes(usage.metadataBytes)} en '
-                            '${usage.metadataEntries} entradas',
-                  onTap: () => _clearMetadata(context, ref),
-                ),
-                _SettingsTile(
-                  icon: Icons.cleaning_services_rounded,
-                  title: 'Borrar toda la caché',
-                  subtitle: 'No afecta a favoritos, playlists ni descargas',
-                  onTap: () => _clearSmartCache(context, ref),
+                  onTap: () => context.push('/settings/cache'),
                 ),
               ],
             ),

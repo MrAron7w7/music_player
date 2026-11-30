@@ -196,7 +196,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
                 ),
                 child: const MiniPlayer(),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               AnimatedSlide(
                 offset: _navVisible ? Offset.zero : const Offset(0, 1.6),
                 duration: motionDuration,
@@ -207,9 +207,9 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
                       ? Duration.zero
                       : const Duration(milliseconds: 180),
                   child: GlassSurface(
-                    radius: 26,
+                    radius: 22,
                     child: SizedBox(
-                      height: 68,
+                      height: 58,
                       child: _MusicNavigationBar(
                         index: index,
                         onSelected: (i) => _selectTab(i, index),
@@ -226,8 +226,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
   }
 }
 
-/// Dock compacto de navegación: el destino activo se indica con una cápsula
-/// luminosa; las etiquetas se conservan para accesibilidad mediante Semantics.
+/// Barra compacta: iconos y etiquetas mantienen visibles los destinos.
 class _MusicNavigationBar extends StatelessWidget {
   const _MusicNavigationBar({required this.index, required this.onSelected});
 
@@ -266,12 +265,14 @@ class _MusicNavigationBar extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
           for (var i = 0; i < _items.length; i++)
-            _NavDockItem(
-              label: _items[i].label,
-              icon: _items[i].icon,
-              selectedIcon: _items[i].selectedIcon,
-              selected: i == index,
-              onTap: () => onSelected(i),
+            Expanded(
+              child: _NavDockItem(
+                label: _items[i].label,
+                icon: _items[i].icon,
+                selectedIcon: _items[i].selectedIcon,
+                selected: i == index,
+                onTap: () => onSelected(i),
+              ),
             ),
         ],
       ),
@@ -298,7 +299,6 @@ class _NavDockItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final activeColor = colors.onPrimary;
     return Semantics(
       label: label,
       selected: selected,
@@ -308,58 +308,57 @@ class _NavDockItem extends StatelessWidget {
             ? Duration.zero
             : const Duration(milliseconds: 280),
         curve: Curves.easeOutCubic,
-        width: 52,
-        height: 52,
+        height: 46,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          gradient: selected
-              ? LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color.lerp(colors.primary, Colors.white, .16)!,
-                    colors.primary,
-                  ],
-                )
-              : null,
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: colors.primary.withValues(alpha: .32),
-                    blurRadius: 18,
-                    offset: const Offset(0, 8),
-                  ),
-                ]
-              : null,
+          borderRadius: BorderRadius.circular(16),
+          color: selected ? colors.primaryContainer : Colors.transparent,
         ),
         child: Tooltip(
           message: label,
           child: Material(
             color: Colors.transparent,
             child: InkWell(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(16),
               onTap: () {
                 HapticFeedback.selectionClick();
                 onTap();
               },
-              child: Center(
-                child: AnimatedSwitcher(
-                  duration: reduceMotion
-                      ? Duration.zero
-                      : const Duration(milliseconds: 200),
-                  transitionBuilder: (child, animation) => ScaleTransition(
-                    scale: animation,
-                    child: FadeTransition(opacity: animation, child: child),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AnimatedSwitcher(
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 200),
+                    transitionBuilder: (child, animation) => ScaleTransition(
+                      scale: animation,
+                      child: FadeTransition(opacity: animation, child: child),
+                    ),
+                    child: Icon(
+                      selected ? selectedIcon : icon,
+                      key: ValueKey(selected),
+                      size: 20,
+                      color: selected
+                          ? colors.onPrimaryContainer
+                          : colors.onSurfaceVariant,
+                    ),
                   ),
-                  child: Icon(
-                    selected ? selectedIcon : icon,
-                    key: ValueKey(selected),
-                    size: 23,
-                    color: selected
-                        ? activeColor
-                        : colors.onSurfaceVariant.withValues(alpha: .78),
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      fontSize: 9.5,
+                      height: 1,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: selected
+                          ? colors.onPrimaryContainer
+                          : colors.onSurfaceVariant,
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ),

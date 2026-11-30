@@ -19,7 +19,11 @@ class MusicApp extends ConsumerWidget {
         : null;
     ThemeData glassAwareTheme(ThemeData base) => base.copyWith(
       snackBarTheme: base.snackBarTheme.copyWith(
-        backgroundColor: base.colorScheme.surface,
+        backgroundColor: const Color(0xFF202124),
+        contentTextStyle: base.textTheme.bodyMedium?.copyWith(
+          color: Colors.white,
+        ),
+        actionTextColor: Colors.white,
         behavior: SnackBarBehavior.floating,
         elevation: 8,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -50,7 +54,10 @@ class MusicApp extends ConsumerWidget {
           final accessibleTheme = media.highContrast
               ? Theme.of(context).copyWith(
                   snackBarTheme: Theme.of(context).snackBarTheme.copyWith(
-                    backgroundColor: Theme.of(context).colorScheme.surface,
+                    backgroundColor: const Color(0xFF202124),
+                    contentTextStyle: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: Colors.white),
+                    actionTextColor: Colors.white,
                   ),
                   dialogTheme: Theme.of(context).dialogTheme.copyWith(
                     backgroundColor: Theme.of(context).colorScheme.surface,

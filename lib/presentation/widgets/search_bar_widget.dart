@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/glass/glass_quality.dart';
-import '../../core/theme/glass/glass_surface.dart';
-
 class SearchBarWidget extends StatefulWidget {
   const SearchBarWidget({
     super.key,
@@ -84,24 +81,28 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
           icon: const Icon(Icons.close_rounded),
         ),
     ];
-    return GlassSurface(
-      radius: 22,
-      quality: GlassQuality.low,
-      child: TextField(
-        controller: widget.controller,
-        focusNode: _focusNode,
-        autofocus: widget.autofocus,
-        onChanged: widget.onChanged,
-        onSubmitted: widget.onSubmitted,
-        onTap: widget.onTap,
-        textInputAction: TextInputAction.search,
-        decoration: InputDecoration(
-          hintText: widget.hintText,
-          prefixIcon: const Icon(Icons.search_rounded),
-          suffixIcon: actions.isEmpty
-              ? null
-              : Row(mainAxisSize: MainAxisSize.min, children: actions),
-          contentPadding: const EdgeInsets.symmetric(vertical: 18),
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        height: 54,
+        child: TextField(
+          controller: widget.controller,
+          focusNode: _focusNode,
+          autofocus: widget.autofocus,
+          onChanged: widget.onChanged,
+          onSubmitted: widget.onSubmitted,
+          onTap: widget.onTap,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: widget.hintText,
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: actions.isEmpty
+                ? null
+                : Row(mainAxisSize: MainAxisSize.min, children: actions),
+            contentPadding: const EdgeInsets.symmetric(vertical: 14),
+          ),
         ),
       ),
     );

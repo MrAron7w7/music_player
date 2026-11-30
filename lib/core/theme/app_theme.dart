@@ -37,35 +37,79 @@ class AppTheme {
 
   static ThemeData _build(Brightness brightness, Color? albumColor) {
     final dark = brightness == Brightness.dark;
-    final accent = _normalizeAccent(albumColor ?? blue, brightness);
+    final accent = dark && albumColor == null
+        ? Colors.white
+        : _normalizeAccent(albumColor ?? blue, brightness);
     final scheme = ColorScheme.fromSeed(
       seedColor: accent,
       brightness: brightness,
     );
     // Blue-gray surfaces keep depth and contrast without using pure black.
-    final background = dark ? const Color(0xFF10151D) : const Color(0xFFF6F8FC);
-    final surface = dark ? const Color(0xFF171E28) : Colors.white;
+    final background = dark ? Colors.black : const Color(0xFFF6F8FC);
+    final surface = dark ? const Color(0xFF090909) : Colors.white;
     final surfaceHigh = dark
-        ? const Color(0xFF202A36)
+        ? const Color(0xFF141414)
         : const Color(0xFFEDF1F7);
     final textTheme = _baseTextThemes[brightness]!;
+    final themedScheme = scheme.copyWith(
+      primary: accent,
+      onPrimary: dark && albumColor == null ? Colors.black : scheme.onPrimary,
+      primaryContainer: dark && albumColor == null
+          ? Colors.white
+          : scheme.primaryContainer,
+      onPrimaryContainer: dark && albumColor == null
+          ? Colors.black
+          : scheme.onPrimaryContainer,
+      secondary: dark && albumColor == null
+          ? Colors.white
+          : Color.lerp(accent, scheme.tertiary, .28)!,
+      onSecondary: dark && albumColor == null
+          ? Colors.black
+          : scheme.onSecondary,
+      tertiary: dark && albumColor == null ? Colors.white : scheme.tertiary,
+      onTertiary: dark && albumColor == null ? Colors.black : scheme.onTertiary,
+      secondaryContainer: dark && albumColor == null
+          ? const Color(0xFF252525)
+          : scheme.secondaryContainer,
+      onSecondaryContainer: dark && albumColor == null
+          ? Colors.white
+          : scheme.onSecondaryContainer,
+      tertiaryContainer: dark && albumColor == null
+          ? const Color(0xFF252525)
+          : scheme.tertiaryContainer,
+      onTertiaryContainer: dark && albumColor == null
+          ? Colors.white
+          : scheme.onTertiaryContainer,
+      error: dark && albumColor == null ? Colors.white : scheme.error,
+      onError: dark && albumColor == null ? Colors.black : scheme.onError,
+      errorContainer: dark && albumColor == null
+          ? const Color(0xFF303030)
+          : scheme.errorContainer,
+      onErrorContainer: dark && albumColor == null
+          ? Colors.white
+          : scheme.onErrorContainer,
+      outline: dark && albumColor == null
+          ? const Color(0xFF707070)
+          : scheme.outline,
+      outlineVariant: dark && albumColor == null
+          ? const Color(0xFF333333)
+          : scheme.outlineVariant,
+      surface: surface,
+      onSurface: dark && albumColor == null ? Colors.white : scheme.onSurface,
+      surfaceContainerLowest: background,
+      surfaceContainerLow: surface,
+      surfaceContainer: surfaceHigh,
+      surfaceContainerHigh: surfaceHigh,
+      surfaceContainerHighest: dark
+          ? const Color(0xFF202020)
+          : const Color(0xFFE2E8F0),
+    );
 
     return ThemeData(
       extensions: const <ThemeExtension<dynamic>>[GlassTheme()],
       useMaterial3: true,
       brightness: brightness,
-      colorScheme: scheme.copyWith(
-        primary: accent,
-        secondary: Color.lerp(accent, scheme.tertiary, .28)!,
-        surface: surface,
-        surfaceContainerLowest: background,
-        surfaceContainerLow: surface,
-        surfaceContainer: surfaceHigh,
-        surfaceContainerHigh: surfaceHigh,
-        surfaceContainerHighest: dark
-            ? const Color(0xFF2A3543)
-            : const Color(0xFFE2E8F0),
-      ),
+      colorScheme: themedScheme,
       scaffoldBackgroundColor: background,
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
@@ -138,8 +182,12 @@ class AppTheme {
         showDragHandle: true,
       ),
       snackBarTheme: SnackBarThemeData(
+        backgroundColor: const Color(0xFF202124),
+        contentTextStyle: textTheme.bodyMedium?.copyWith(color: Colors.white),
+        actionTextColor: Colors.white,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        elevation: 6,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       sliderTheme: SliderThemeData(
         activeTrackColor: accent,

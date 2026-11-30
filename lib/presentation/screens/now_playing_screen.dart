@@ -14,6 +14,7 @@ import '../../providers/downloads_providers.dart';
 import '../../providers/library_providers.dart';
 import '../../providers/music_providers.dart';
 import '../../providers/player_providers.dart';
+import '../../providers/settings_providers.dart';
 import '../widgets/album_art.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/lyrics_sheet.dart';
@@ -657,9 +658,13 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final accent =
-        ref.watch(albumArtColorProvider.select((state) => state.valueOrNull)) ??
-        colors.primary;
+    final dynamicTheme = ref.watch(dynamicThemeProvider);
+    final accent = dynamicTheme
+        ? ref.watch(
+                albumArtColorProvider.select((state) => state.valueOrNull),
+              ) ??
+              colors.primary
+        : colors.primary;
     final isFavorite = ref.watch(isFavoriteProvider(song.id));
     final downloadEntry = ref.watch(downloadEntryForProvider(song.id));
     final processingState = ref.watch(
@@ -670,7 +675,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
     final playbackErrorMessage = ref.watch(
       playbackStateProvider.select((state) => state.valueOrNull?.errorMessage),
     );
-    final immersiveBase = Color.lerp(const Color(0xFF080A0E), accent, .20)!;
+    final immersiveBase = dynamicTheme
+        ? Color.lerp(Colors.black, accent, .16)!
+        : Colors.black;
     final isError = processingState == AudioProcessingState.error;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -687,7 +694,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
           body: Stack(
             fit: StackFit.expand,
             children: [
-              if (song.artworkUrl != null)
+              if (dynamicTheme && song.artworkUrl != null)
                 RepaintBoundary(
                   child: CachedNetworkImage(
                     imageUrl:
@@ -824,52 +831,24 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                       child: Container(
                                         decoration: BoxDecoration(
                                           borderRadius: BorderRadius.circular(
-                                            32,
+                                            24,
                                           ),
                                           boxShadow: [
                                             BoxShadow(
                                               color: Colors.black.withValues(
                                                 alpha: .52,
                                               ),
-                                              blurRadius: 60,
+                                              blurRadius: 34,
                                               spreadRadius: -8,
-                                              offset: const Offset(0, 32),
-                                            ),
-                                            BoxShadow(
-                                              color: accent.withValues(
-                                                alpha: .18,
-                                              ),
-                                              blurRadius: 44,
-                                              spreadRadius: -14,
                                               offset: const Offset(0, 18),
                                             ),
                                           ],
                                         ),
-                                        child: Container(
-                                          padding: const EdgeInsets.all(1),
-                                          decoration: BoxDecoration(
-                                            borderRadius: BorderRadius.circular(
-                                              32,
-                                            ),
-                                            gradient: LinearGradient(
-                                              begin: Alignment.topLeft,
-                                              end: Alignment.bottomRight,
-                                              colors: [
-                                                Colors.white.withValues(
-                                                  alpha: .28,
-                                                ),
-                                                Colors.white.withValues(
-                                                  alpha: .04,
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          child: AlbumArt(
-                                            url: song.artworkUrl,
-                                            fallbackUrl: song.thumbnailUrl,
-                                            size: artSize,
-                                            radius: 31,
-                                          ),
+                                        child: AlbumArt(
+                                          url: song.artworkUrl,
+                                          fallbackUrl: song.thumbnailUrl,
+                                          size: artSize,
+                                          radius: 23,
                                         ),
                                       ),
                                     ),

@@ -5,6 +5,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/glass/glass_components.dart';
@@ -62,9 +63,10 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final offline = ref.watch(effectiveOfflineProvider);
-    final ambientColor = ref.watch(
-      albumArtColorProvider.select((state) => state.valueOrNull),
-    );
+    final dynamic = ref.watch(dynamicThemeProvider);
+    final ambientColor = dynamic
+        ? ref.watch(albumArtColorProvider.select((state) => state.valueOrNull))
+        : Theme.of(context).colorScheme.surfaceContainerHighest;
     return Scaffold(
       body: RefreshIndicator.adaptive(
         onRefresh: () async {
@@ -248,9 +250,6 @@ class _ContinueListeningSection extends ConsumerWidget {
         ? history.where((song) => downloadedIds.contains(song.id)).toList()
         : history;
     if (recent.isEmpty) return const SizedBox.shrink();
-    final currentId = ref.watch(
-      currentSongProvider.select((state) => state.valueOrNull?.id),
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -261,13 +260,134 @@ class _ContinueListeningSection extends ConsumerWidget {
           onTap: () => context.push('/see-all/continueListening'),
           padding: const EdgeInsets.fromLTRB(22, 28, 14, 12),
         ),
-        _SongRow(
-          songs: recent.take(10).toList(),
-          hero: true,
-          heroExceptId: currentId,
-          onPlay: (songs, index) => _playSongs(context, ref, songs, index),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 22),
+          child: _ContinueListeningHero(
+            song: recent.first,
+            onPlay: () => _playSongs(context, ref, recent, 0),
+          ),
         ),
       ],
+    );
+  }
+}
+
+class _ContinueListeningHero extends StatelessWidget {
+  const _ContinueListeningHero({required this.song, required this.onPlay});
+
+  final SongModel song;
+  final VoidCallback onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return RepaintBoundary(
+      child: Material(
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        color: colors.surfaceContainerHigh,
+        child: InkWell(
+          onTap: onPlay,
+          child: SizedBox(
+            height: 204,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (song.artworkUrl != null)
+                  CachedNetworkImage(
+                    imageUrl: song.artworkUrl!,
+                    fit: BoxFit.cover,
+                    memCacheWidth: 900,
+                    fadeInDuration: const Duration(milliseconds: 180),
+                    placeholder: (context, url) =>
+                        ColoredBox(color: colors.surfaceContainerHigh),
+                    errorWidget: (context, url, error) =>
+                        ColoredBox(color: colors.surfaceContainerHigh),
+                  ),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, Color(0xD9000000)],
+                      stops: [0.18, 1],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Spacer(),
+                      Text(
+                        'CONTINÚA ESCUCHANDO',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: Colors.white.withValues(alpha: .78),
+                          letterSpacing: 1.2,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  song.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.titleLarge
+                                      ?.copyWith(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: -.3,
+                                      ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  song.artists.join(', '),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        color: Colors.white.withValues(
+                                          alpha: .82,
+                                        ),
+                                      ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Semantics(
+                            label: 'Reproducir ${song.title}',
+                            button: true,
+                            child: IconButton.filled(
+                              onPressed: onPlay,
+                              style: IconButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: Colors.black,
+                                fixedSize: const Size(50, 50),
+                              ),
+                              icon: const Icon(
+                                Icons.play_arrow_rounded,
+                                size: 29,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -744,17 +864,10 @@ class _EmptyHomeSection extends ConsumerWidget {
 }
 
 class _SongRow extends StatelessWidget {
-  const _SongRow({
-    required this.songs,
-    required this.onPlay,
-    this.hero = false,
-    this.heroExceptId,
-  });
+  const _SongRow({required this.songs, required this.onPlay});
 
   final List<SongModel> songs;
   final void Function(List<SongModel> songs, int index) onPlay;
-  final bool hero;
-  final String? heroExceptId;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -767,22 +880,17 @@ class _SongRow extends StatelessWidget {
       separatorBuilder: (_, _) => const SizedBox(width: 16),
       itemBuilder: (context, index) {
         final song = songs[index];
-        return _SongCard(
-          song: song,
-          hero: hero && song.id != heroExceptId,
-          onTap: () => onPlay(songs, index),
-        );
+        return _SongCard(song: song, onTap: () => onPlay(songs, index));
       },
     ),
   );
 }
 
 class _SongCard extends StatelessWidget {
-  const _SongCard({required this.song, required this.onTap, this.hero = false});
+  const _SongCard({required this.song, required this.onTap});
 
   final SongModel song;
   final VoidCallback onTap;
-  final bool hero;
 
   @override
   Widget build(BuildContext context) {
@@ -804,7 +912,7 @@ class _SongCard extends StatelessWidget {
           children: [
             Stack(
               children: [
-                if (hero) Hero(tag: 'art-${song.id}', child: art) else art,
+                art,
                 Positioned(
                   right: 4,
                   bottom: 4,

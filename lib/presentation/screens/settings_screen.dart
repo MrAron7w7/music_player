@@ -512,45 +512,137 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ),
                 _SettingsTile(
+                  icon: Icons.auto_awesome_rounded,
+                  title: 'Tema dinámico',
+                  subtitle: 'Adapta los colores a la portada en claro y oscuro',
+                  trailing: Switch.adaptive(
+                    value: ref.watch(dynamicThemeProvider),
+                    onChanged: (enabled) async {
+                      ref.read(dynamicThemeProvider.notifier).state = enabled;
+                      await ref
+                          .read(localRepositoryProvider)
+                          .settings
+                          .put('dynamicTheme', enabled);
+                    },
+                  ),
+                ),
+                _SettingsTile(
                   icon: Icons.blur_on_rounded,
-                  title: 'Efectos de cristal',
-                  subtitle: ref.watch(glassQualityProvider).label,
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () async {
-                    final current = ref.read(glassQualityProvider);
-                    final selected = await showModalBottomSheet<GlassQuality>(
-                      context: context,
-                      backgroundColor: Colors.transparent,
-                      showDragHandle: false,
-                      builder: (sheetContext) => SafeArea(
-                        child: GlassSheet(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const ListTile(title: Text('Efectos de cristal')),
-                              for (final option in GlassQuality.values)
-                                ListTile(
-                                  title: Text(option.label),
-                                  subtitle: Text(option.description),
-                                  trailing: current == option
-                                      ? const Icon(Icons.check_rounded)
-                                      : null,
-                                  onTap: () =>
-                                      Navigator.pop(sheetContext, option),
+                  title: 'Activar Liquid Glass',
+                  subtitle: ref.watch(glassEnabledProvider)
+                      ? 'Cristal líquido con reflejos y refracción'
+                      : 'Desactivado · superficies opacas',
+                  trailing: Switch.adaptive(
+                    value: ref.watch(glassEnabledProvider),
+                    onChanged: (enabled) async {
+                      ref.read(glassEnabledProvider.notifier).state = enabled;
+                      await ref
+                          .read(localRepositoryProvider)
+                          .settings
+                          .put('glassEnabled', enabled);
+                    },
+                  ),
+                ),
+                if (ref.watch(glassEnabledProvider)) ...[
+                  _SettingsTile(
+                    icon: Icons.opacity_rounded,
+                    title: 'Aspecto del cristal',
+                    subtitle:
+                        ref.watch(glassAppearanceProvider) ==
+                            GlassAppearance.clear
+                        ? 'Claro · transparencia ligera'
+                        : 'Tintado · más contraste y legibilidad',
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () async {
+                      final current = ref.read(glassAppearanceProvider);
+                      final selected =
+                          await showModalBottomSheet<GlassAppearance>(
+                            context: context,
+                            builder: (sheetContext) => SafeArea(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const ListTile(
+                                    title: Text('Aspecto Liquid Glass'),
+                                  ),
+                                  for (final option in GlassAppearance.values)
+                                    ListTile(
+                                      leading: Icon(
+                                        current == option
+                                            ? Icons.radio_button_checked_rounded
+                                            : Icons.radio_button_off_rounded,
+                                      ),
+                                      title: Text(
+                                        option == GlassAppearance.clear
+                                            ? 'Claro'
+                                            : 'Tintado',
+                                      ),
+                                      subtitle: Text(
+                                        option == GlassAppearance.clear
+                                            ? 'Más transparente, como Glass Clear'
+                                            : 'Tinte adaptativo, parecido a Glass Regular',
+                                      ),
+                                      onTap: () =>
+                                          Navigator.pop(sheetContext, option),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          );
+                      if (selected == null) return;
+                      ref.read(glassAppearanceProvider.notifier).state =
+                          selected;
+                      await ref
+                          .read(localRepositoryProvider)
+                          .settings
+                          .put('glassAppearance', selected.name);
+                    },
+                  ),
+                  _SettingsTile(
+                    icon: Icons.tune_rounded,
+                    title: 'Rendimiento del cristal',
+                    subtitle: ref.watch(glassQualityProvider).label,
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () async {
+                      final current = ref.read(glassQualityProvider);
+                      final selected = await showModalBottomSheet<GlassQuality>(
+                        context: context,
+                        backgroundColor: Colors.transparent,
+                        showDragHandle: false,
+                        builder: (sheetContext) => SafeArea(
+                          child: GlassSheet(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const ListTile(
+                                  title: Text('Efectos de cristal'),
                                 ),
-                            ],
+                                for (final option in GlassQuality.values.where(
+                                  (q) => q != GlassQuality.off,
+                                ))
+                                  ListTile(
+                                    title: Text(option.label),
+                                    subtitle: Text(option.description),
+                                    trailing: current == option
+                                        ? const Icon(Icons.check_rounded)
+                                        : null,
+                                    onTap: () =>
+                                        Navigator.pop(sheetContext, option),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                    if (selected == null) return;
-                    ref.read(glassQualityProvider.notifier).state = selected;
-                    await ref
-                        .read(localRepositoryProvider)
-                        .settings
-                        .put(AppConstants.glassQualityKey, selected.name);
-                  },
-                ),
+                      );
+                      if (selected == null) return;
+                      ref.read(glassQualityProvider.notifier).state = selected;
+                      await ref
+                          .read(localRepositoryProvider)
+                          .settings
+                          .put(AppConstants.glassQualityKey, selected.name);
+                    },
+                  ),
+                ],
               ],
             ),
             _SettingsSection(

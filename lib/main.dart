@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:ytmusicapi_dart/ytmusicapi_dart.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 import 'package:audio_session/audio_session.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'app.dart';
 import 'core/constants/app_constants.dart';
@@ -42,6 +43,7 @@ late final AudioCacheService audioCache;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await LiquidGlassWidgets.initialize(warmUpMode: GlassWarmUpMode.auto);
   // Edge-to-edge unificado: la barra de navegación del sistema mantiene un
   // estilo coherente en toda la app (sin saltos entre pantallas).
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -159,21 +161,25 @@ Future<void> main() async {
   ) as bool;
 
   runApp(
-    ProviderScope(
-      overrides: [
-        ytServiceProvider.overrideWithValue(ytService),
-        musicRepositoryProvider.overrideWithValue(musicRepository),
-        localRepositoryProvider.overrideWithValue(localRepository),
-        followedArtistsRepositoryProvider.overrideWithValue(
-          followedArtistsRepository,
-        ),
-        audioHandlerProvider.overrideWithValue(audioHandler),
-        appCacheProvider.overrideWithValue(appCache),
-        audioCacheProvider.overrideWithValue(audioCache),
-        downloadServiceProvider.overrideWithValue(downloadService),
-        statsServiceProvider.overrideWithValue(statsService),
-      ],
-      child: const MusicApp(),
+    LiquidGlassWidgets.wrap(
+      brightnessResolver: Theme.maybeBrightnessOf,
+      theme: const GlassThemeData.ios26(),
+      child: ProviderScope(
+        overrides: [
+          ytServiceProvider.overrideWithValue(ytService),
+          musicRepositoryProvider.overrideWithValue(musicRepository),
+          localRepositoryProvider.overrideWithValue(localRepository),
+          followedArtistsRepositoryProvider.overrideWithValue(
+            followedArtistsRepository,
+          ),
+          audioHandlerProvider.overrideWithValue(audioHandler),
+          appCacheProvider.overrideWithValue(appCache),
+          audioCacheProvider.overrideWithValue(audioCache),
+          downloadServiceProvider.overrideWithValue(downloadService),
+          statsServiceProvider.overrideWithValue(statsService),
+        ],
+        child: const MusicApp(),
+      ),
     ),
   );
 

@@ -1,7 +1,6 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as liquid;
 
 import 'glass_quality.dart';
 import 'glass_theme.dart';
@@ -24,6 +23,8 @@ class GlassSurface extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final enabled = ref.watch(glassEnabledProvider);
+    final appearance = ref.watch(glassAppearanceProvider);
     final preference = ref.watch(glassQualityProvider);
     var resolvedQuality = preference == GlassQuality.automatic
         ? ref.watch(adaptiveGlassQualityProvider)
@@ -39,12 +40,8 @@ class GlassSurface extends ConsumerWidget {
         : theme.brightness == Brightness.dark;
     final corner = radius ?? tokens.radius;
     final highContrast = MediaQuery.highContrastOf(context);
-    final blur = switch (resolvedQuality) {
-      GlassQuality.high => tokens.blurSigma,
-      GlassQuality.medium => 8.0,
-      _ => 0.0,
-    };
-    final opaque = resolvedQuality == GlassQuality.off || highContrast;
+    final opaque =
+        !enabled || resolvedQuality == GlassQuality.off || highContrast;
     final opacity = switch (resolvedQuality) {
       GlassQuality.high =>
         dark ? tokens.highDarkOpacity : tokens.highLightOpacity,
@@ -53,17 +50,42 @@ class GlassSurface extends ConsumerWidget {
       GlassQuality.low => dark ? tokens.lowDarkOpacity : tokens.lowLightOpacity,
       GlassQuality.off => 1.0,
     };
-    final borderColor = highContrast
-        ? (dark ? Colors.white : Colors.black).withValues(alpha: .82)
-        : Colors.white.withValues(
-            alpha: dark
-                ? resolvedQuality == GlassQuality.low
-                      ? .28
-                      : .18
-                : resolvedQuality == GlassQuality.low
-                ? .52
-                : .38,
-          );
+    if (!opaque) {
+      final libraryQuality = switch (resolvedQuality) {
+        GlassQuality.high => liquid.GlassQuality.premium,
+        GlassQuality.medium ||
+        GlassQuality.automatic => liquid.GlassQuality.standard,
+        GlassQuality.low || GlassQuality.off => liquid.GlassQuality.minimal,
+      };
+      final baseSettings = appearance == GlassAppearance.clear
+          ? liquid.LiquidGlassSettings.ios26Clear
+          : liquid.LiquidGlassSettings.ios26(context);
+      final settings = tintColor == null
+          ? baseSettings
+          : baseSettings.copyWith(
+              glassColor: tintColor!.withValues(
+                alpha: appearance == GlassAppearance.clear ? .12 : .30,
+              ),
+            );
+      return RepaintBoundary(
+        child: liquid.GlassContainer(
+          useOwnLayer: true,
+          quality: libraryQuality,
+          settings: settings,
+          shape: liquid.LiquidRoundedSuperellipse(borderRadius: corner),
+          clipBehavior: Clip.antiAlias,
+          color: appearance == GlassAppearance.clear
+              ? Colors.transparent
+              : (tintColor ?? theme.colorScheme.surface).withValues(
+                  alpha: dark ? .34 : .50,
+                ),
+          child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
+        ),
+      );
+    }
+    final borderColor = (dark ? Colors.white : Colors.black).withValues(
+      alpha: highContrast ? .82 : .28,
+    );
     return RepaintBoundary(
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -78,30 +100,16 @@ class GlassSurface extends ConsumerWidget {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(corner),
-          child: (resolvedQuality == GlassQuality.low || opaque)
-              ? _decoration(
-                  theme,
-                  tokens,
-                  corner,
-                  opaque,
-                  opacity,
-                  borderColor,
-                  highContrast,
-                  tintColor,
-                )
-              : BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-                  child: _decoration(
-                    theme,
-                    tokens,
-                    corner,
-                    opaque,
-                    opacity,
-                    borderColor,
-                    highContrast,
-                    tintColor,
-                  ),
-                ),
+          child: _decoration(
+            theme,
+            tokens,
+            corner,
+            opaque,
+            opacity,
+            borderColor,
+            highContrast,
+            tintColor,
+          ),
         ),
       ),
     );

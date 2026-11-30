@@ -3,6 +3,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../providers/library_providers.dart';
 
+enum GlassAppearance { clear, tinted }
+
+final glassEnabledProvider = StateProvider<bool>((ref) {
+  final settings = ref.watch(localRepositoryProvider).settings;
+  final saved = settings.get('glassEnabled');
+  if (saved is bool) return saved;
+  // Migrate the old "off" quality choice into the new independent switch.
+  return settings.get(AppConstants.glassQualityKey) != GlassQuality.off.name;
+});
+
+final glassAppearanceProvider = StateProvider<GlassAppearance>((ref) {
+  final raw = ref
+      .watch(localRepositoryProvider)
+      .settings
+      .get('glassAppearance');
+  return raw == GlassAppearance.clear.name
+      ? GlassAppearance.clear
+      : GlassAppearance.tinted;
+});
+
 enum GlassQuality { automatic, high, medium, low, off }
 
 extension GlassQualityRank on GlassQuality {
@@ -23,10 +43,11 @@ final glassQualityProvider = StateProvider<GlassQuality>((ref) {
         AppConstants.glassQualityKey,
         defaultValue: GlassQuality.automatic.name,
       );
-  return GlassQuality.values.firstWhere(
+  final quality = GlassQuality.values.firstWhere(
     (quality) => quality.name == value,
     orElse: () => GlassQuality.automatic,
   );
+  return quality == GlassQuality.off ? GlassQuality.automatic : quality;
 });
 
 final adaptiveGlassQualityProvider = StateProvider<GlassQuality>(

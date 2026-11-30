@@ -70,6 +70,15 @@ final prefetchAudioProvider = StateProvider<bool>(
       true,
 );
 
+final dynamicThemeProvider = StateProvider<bool>(
+  (ref) =>
+      ref
+          .watch(localRepositoryProvider)
+          .settings
+          .get('dynamicTheme', defaultValue: false) ==
+      true,
+);
+
 /// 0 significa "sin límite".
 final audioCacheLimitProvider = StateProvider<int>((ref) {
   final raw = ref

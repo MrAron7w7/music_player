@@ -77,8 +77,9 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
         final next = switch (current) {
           GlassQuality.off => GlassQuality.low,
           GlassQuality.low => GlassQuality.medium,
-          GlassQuality.medium => GlassQuality.high,
-          _ => GlassQuality.high,
+          // Premium is deliberately opt-in: promoting to it automatically
+          // can make shader-heavy lists stutter again on mid-range GPUs.
+          _ => GlassQuality.medium,
         };
         ref.read(adaptiveGlassQualityProvider.notifier).state = next;
       }

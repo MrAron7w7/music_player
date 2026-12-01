@@ -51,7 +51,9 @@ final glassQualityProvider = StateProvider<GlassQuality>((ref) {
 });
 
 final adaptiveGlassQualityProvider = StateProvider<GlassQuality>(
-  (ref) => GlassQuality.medium,
+  // Start with the shader-free renderer, then promote only after sustained
+  // smooth frames. This avoids a janky first screen on mid-range devices.
+  (ref) => GlassQuality.low,
 );
 
 extension GlassQualityLabel on GlassQuality {

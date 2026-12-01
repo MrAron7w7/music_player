@@ -10,10 +10,10 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../core/constants/app_config.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/theme/glass/glass_quality.dart';
 import '../../core/theme/glass/glass_components.dart';
-import '../../core/utils/notification_permissions.dart';
+import '../../core/theme/glass/glass_quality.dart';
 import '../../core/utils/helpers.dart';
+import '../../core/utils/notification_permissions.dart';
 import '../../data/repositories/music_repository.dart';
 import '../../data/services/update_service.dart';
 import '../../providers/downloads_providers.dart';
@@ -399,23 +399,23 @@ class SettingsScreen extends ConsumerWidget {
                     },
                   ),
                 ),
-                _SettingsTile(
-                  icon: Icons.blur_on_rounded,
-                  title: 'Activar Liquid Glass',
-                  subtitle: ref.watch(glassEnabledProvider)
-                      ? 'Cristal líquido con reflejos y refracción'
-                      : 'Desactivado · superficies opacas',
-                  trailing: Switch.adaptive(
-                    value: ref.watch(glassEnabledProvider),
-                    onChanged: (enabled) async {
-                      ref.read(glassEnabledProvider.notifier).state = enabled;
-                      await ref
-                          .read(localRepositoryProvider)
-                          .settings
-                          .put('glassEnabled', enabled);
-                    },
-                  ),
-                ),
+                // _SettingsTile(
+                //   icon: Icons.blur_on_rounded,
+                //   title: 'Activar Liquid Glass',
+                //   subtitle: ref.watch(glassEnabledProvider)
+                //       ? 'Cristal líquido con reflejos y refracción'
+                //       : 'Desactivado · superficies opacas',
+                //   trailing: Switch.adaptive(
+                //     value: ref.watch(glassEnabledProvider),
+                //     onChanged: (enabled) async {
+                //       ref.read(glassEnabledProvider.notifier).state = enabled;
+                //       await ref
+                //           .read(localRepositoryProvider)
+                //           .settings
+                //           .put('glassEnabled', enabled);
+                //     },
+                //   ),
+                // ),
                 if (ref.watch(glassEnabledProvider)) ...[
                   _SettingsTile(
                     icon: Icons.opacity_rounded,
@@ -535,8 +535,7 @@ class SettingsScreen extends ConsumerWidget {
                 _SettingsTile(
                   icon: Icons.auto_awesome_rounded,
                   title: 'Cola inteligente',
-                  subtitle:
-                      'Relacionadas, tus gustos y sin repetir la misma canción',
+                  subtitle: 'Relacionadas, tus gustos y descargas',
                   trailing: Switch.adaptive(
                     value: ref.watch(autoPlayRelatedProvider),
                     onChanged: (enabled) async {

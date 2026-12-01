@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:ytmusicapi_dart/ytmusicapi_dart.dart';
 import 'package:ytmusicapi_dart/enums.dart';
 import 'package:ytmusicapi_dart/models/lyrics.dart';
+import 'package:ytmusicapi_dart/models/content/text_run.dart';
 import 'package:ytmusicapi_dart/navigation.dart';
 import 'package:ytmusicapi_dart/continuations.dart' show getContinuationParams;
 import 'package:ytmusicapi_dart/parsers/search.dart'
@@ -28,6 +29,27 @@ class YtService {
   final Map<String, Future<Object?>> _pending = {};
   final Map<String, ({Map<String, dynamic> body, Map<String, dynamic> shelf})>
   _songSearchCursors = {};
+
+  /// Convierte el resultado de la API a valores compatibles con Hive.
+  /// Algunas respuestas (en especial la biografía del artista) contienen
+  /// `TextRun` de ytmusicapi_dart, que Hive no puede serializar directamente.
+  Object? _cacheSafe(Object? value) {
+    if (value == null || value is String || value is num || value is bool) {
+      return value;
+    }
+    if (value is TextRun) {
+      return {'text': value.text, if (value is HyperLink) 'url': value.url};
+    }
+    if (value is Map) {
+      return <String, Object?>{
+        for (final entry in value.entries)
+          if (entry.key is String) entry.key as String: _cacheSafe(entry.value),
+      };
+    }
+    if (value is Iterable) return value.map(_cacheSafe).toList();
+    // No se persisten tipos arbitrarios sin un adaptador Hive registrado.
+    return null;
+  }
 
   Future<T> _cached<T>(
     String key,
@@ -1010,12 +1032,12 @@ class YtService {
   }
 
   Future<Map<String, dynamic>> _artistPage(String id) => _cached(
-    'artistPage:v2:$id',
+    'artistPage:v3:$id',
     () async => Map<String, dynamic>.from(await api.getArtist(id)),
     ttl: const Duration(minutes: 30),
     persistTtl: const Duration(hours: 12),
     persistMaxEntries: 100,
-    encode: (page) => page,
+    encode: (page) => _cacheSafe(page),
     decode: (data) => Map<String, dynamic>.from(data as Map),
   );
 

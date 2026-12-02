@@ -26,6 +26,8 @@ class SongTile extends ConsumerWidget {
     this.selected = false,
     this.onSelect,
     this.trailingExtra,
+    this.editorial = false,
+    this.subtitle,
   });
   final SongModel song;
   final VoidCallback? onTap;
@@ -36,6 +38,13 @@ class SongTile extends ConsumerWidget {
   final bool selected;
   final VoidCallback? onSelect;
   final Widget? trailingExtra;
+
+  /// Fila más limpia para las vistas de colecciones de la biblioteca.
+  final bool editorial;
+
+  /// Reemplaza al artista en la variante editorial (por ejemplo, para mostrar
+  /// el tamaño de una descarga).
+  final String? subtitle;
 
   Future<void> _addToPlaylist(BuildContext context, WidgetRef ref) async {
     final lists = ref.read(playlistsProvider);
@@ -249,12 +258,178 @@ class SongTile extends ConsumerWidget {
     );
   }
 
+  Widget _buildEditorial(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool isFavorite,
+    required bool downloaded,
+    required double? progress,
+    required bool downloading,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      child: Material(
+        color: selected
+            ? colors.primary.withValues(alpha: .10)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: selectionMode ? onSelect : onTap ?? () => _play(context, ref),
+          onLongPress: selectionMode
+              ? onSelect
+              : onLongPress ?? () => _showSongSheet(context, ref, isFavorite),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 7, 4, 7),
+            child: Row(
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    AlbumArt(
+                      url: song.artworkUrl,
+                      fallbackUrl: song.thumbnailUrl,
+                      size: 52,
+                      radius: 15,
+                    ),
+                    if (downloading)
+                      Positioned.fill(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: .48),
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                          child: Center(
+                            child: SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                value: progress,
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    else if (downloaded)
+                      Positioned(
+                        right: -3,
+                        bottom: -3,
+                        child: Container(
+                          width: 18,
+                          height: 18,
+                          decoration: BoxDecoration(
+                            color: colors.primary,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: theme.scaffoldBackgroundColor,
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.download_done_rounded,
+                            size: 10,
+                            color: colors.onPrimary,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        song.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -.15,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle ?? artistsText(song.artists),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (selectionMode)
+                  Checkbox(
+                    value: selected,
+                    onChanged: (_) => onSelect?.call(),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  )
+                else ...[
+                  if (song.duration != null)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6, right: 2),
+                      child: Text(
+                        song.duration!.mmss,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.onSurfaceVariant.withValues(alpha: .78),
+                          fontSize: 10.5,
+                        ),
+                      ),
+                    ),
+                  IconButton(
+                    tooltip: 'Más opciones',
+                    onPressed: () => _showSongSheet(context, ref, isFavorite),
+                    icon: Icon(
+                      Icons.more_horiz_rounded,
+                      size: 20,
+                      color: colors.onSurfaceVariant,
+                    ),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 38,
+                      minHeight: 38,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  if (trailingExtra != null) trailingExtra!,
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isFavorite = ref.watch(isFavoriteProvider(song.id));
     final downloaded = ref.watch(isDownloadedProvider(song.id));
     final progress = ref.watch(downloadProgressForProvider(song.id));
     final downloading = progress != null && progress < 1;
+
+    if (editorial) {
+      return _buildEditorial(
+        context,
+        ref,
+        isFavorite: isFavorite,
+        downloaded: downloaded,
+        progress: progress,
+        downloading: downloading,
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),

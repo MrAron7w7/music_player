@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/glass/glass_components.dart';
 import '../../core/utils/extensions.dart';
 import '../../core/utils/helpers.dart';
 import '../../core/utils/notification_permissions.dart';
@@ -13,78 +14,92 @@ import '../../core/utils/search_sort.dart' show sortCollectionSongs;
 import '../../data/models/song_model.dart';
 import '../../providers/downloads_providers.dart';
 import '../../providers/library_providers.dart';
+import '../../providers/navigation_providers.dart';
 import '../../providers/player_providers.dart';
 import '../../providers/search_providers.dart';
-import '../widgets/album_art.dart';
-import '../widgets/empty_state.dart';
-import '../widgets/song_tile.dart';
 import '../../providers/settings_providers.dart';
+import '../widgets/collection_visuals.dart';
+import '../widgets/search_bar_widget.dart';
+import '../widgets/song_tile.dart';
 
-String _sortDownloadsLabel(String order) => switch (order) {
-  'default' => 'Por defecto (recientes)',
-  'title' => 'Título A-Z',
-  'artist' => 'Artista',
-  'duration' => 'Duración',
-  _ => 'Por defecto (recientes)',
-};
-
-/// Consulta de búsqueda para filtrar las descargas por título o artista.
-final downloadsSearchQueryProvider = StateProvider<String>((ref) => '');
-
-void _showSortDownloadsSheet(BuildContext context, WidgetRef ref) {
-  final current = ref.read(sortOrderProvider('downloads'));
-  showModalBottomSheet<String>(
-    context: context,
-    useSafeArea: true,
-    builder: (sheetContext) => Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const ListTile(title: Text('Ordenar canciones')),
-        ...const <String>['default', 'title', 'artist', 'duration'].map(
-          (value) => ListTile(
-            leading: Icon(
-              Icons.check_rounded,
-              color: value == current
-                  ? Theme.of(sheetContext).colorScheme.primary
-                  : null,
-              size: 20,
-            ),
-            title: Text(_sortDownloadsLabel(value)),
-            onTap: () => Navigator.pop(sheetContext, value),
-          ),
-        ),
-      ],
-    ),
-  ).then((selected) {
-    if (selected == null) return;
-    ref
-        .read(localRepositoryProvider)
-        .settings
-        .put(AppConstants.sortDownloadsKey, selected);
-    ref.read(sortOrderProvider('downloads').notifier).state = selected;
-  });
-}
-
-class DownloadsScreen extends ConsumerWidget {
+class DownloadsScreen extends ConsumerStatefulWidget {
   const DownloadsScreen({super.key});
 
-  Future<void> _playAll(
-    BuildContext context,
-    WidgetRef ref,
-    List<SongModel> sortedSongs, {
-    required bool shuffle,
-  }) async {
-    if (sortedSongs.isEmpty) return;
-    final index = shuffle ? math.Random().nextInt(sortedSongs.length) : 0;
+  @override
+  ConsumerState<DownloadsScreen> createState() => _DownloadsScreenState();
+}
+
+class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
+  static const _accent = Color(0xFF0F9E96);
+
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _searchDebounce;
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 160), () {
+      if (!mounted) return;
+      final next = value.trim();
+      if (next == _searchQuery) return;
+      setState(() => _searchQuery = next);
+    });
+  }
+
+  void _applySearch(String value) {
+    _searchDebounce?.cancel();
+    final next = value.trim();
+    if (next == _searchQuery) return;
+    setState(() => _searchQuery = next);
+  }
+
+  void _clearSearch() {
+    _searchDebounce?.cancel();
+    _searchController.clear();
+    if (_searchQuery.isEmpty) return;
+    setState(() => _searchQuery = '');
+  }
+
+  void _goToTab(int index) {
+    ref.read(selectedTabProvider.notifier).state = index;
+    context.go('/');
+  }
+
+  String _sortLabel(String order) => switch (order) {
+    'default' => 'Por defecto (recientes)',
+    'title' => 'Título A-Z',
+    'artist' => 'Artista',
+    'duration' => 'Duración',
+    _ => 'Por defecto (recientes)',
+  };
+
+  String _shortSortLabel(String order) => switch (order) {
+    'default' => 'Recientes',
+    'title' => 'A-Z',
+    'artist' => 'Artista',
+    'duration' => 'Duración',
+    _ => 'Recientes',
+  };
+
+  Future<void> _playAll(List<SongModel> songs, {required bool shuffle}) async {
+    if (songs.isEmpty) return;
+    final index = shuffle ? math.Random().nextInt(songs.length) : 0;
     final playback = ref
         .read(audioHandlerProvider)
-        .playSongs(sortedSongs, startIndex: index, shuffle: shuffle);
-    if (context.mounted) context.push('/now-playing');
+        .playSongs(songs, startIndex: index, shuffle: shuffle);
+    if (mounted) context.push('/now-playing');
     unawaited(requestPlaybackNotificationPermission(context: context));
     await playback;
   }
 
-  Future<void> _clearAll(BuildContext context, WidgetRef ref) async {
+  Future<void> _clearAll() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -108,13 +123,73 @@ class DownloadsScreen extends ConsumerWidget {
     await ref.read(downloadServiceProvider).deleteAll();
   }
 
+  void _showSortSheet() {
+    final current = ref.read(sortOrderProvider('downloads'));
+    final colors = Theme.of(context).colorScheme;
+    showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Row(
+                  children: [
+                    Icon(Icons.sort_rounded, size: 20, color: colors.primary),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Ordenar canciones',
+                      style: Theme.of(sheetContext).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                ),
+              ),
+              ...const <String>['default', 'title', 'artist', 'duration'].map(
+                (value) => ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                  leading: Icon(
+                    value == current
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    color: value == current
+                        ? Theme.of(sheetContext).colorScheme.primary
+                        : null,
+                    size: 20,
+                  ),
+                  title: Text(_sortLabel(value)),
+                  onTap: () => Navigator.pop(sheetContext, value),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ).then((selected) {
+      if (selected == null || !mounted) return;
+      ref
+          .read(localRepositoryProvider)
+          .settings
+          .put(AppConstants.sortDownloadsKey, selected);
+      ref.read(sortOrderProvider('downloads').notifier).state = selected;
+    });
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final downloads = ref.watch(downloadsProvider).valueOrNull ?? const [];
     final allSongs = downloads.map((entry) => entry.song).toList();
-    final searchQuery = ref.watch(downloadsSearchQueryProvider).trim();
+    final bytesById = {
+      for (final entry in downloads) entry.song.id: entry.bytes,
+    };
+    final searchQuery = _searchQuery.trim();
     final rawSongs = searchQuery.isEmpty
         ? allSongs
         : ref
@@ -122,13 +197,8 @@ class DownloadsScreen extends ConsumerWidget {
               .searchInSongs(allSongs, searchQuery);
     final sortOrder = ref.watch(sortOrderProvider('downloads'));
     final sortedSongs = sortCollectionSongs(rawSongs, sortOrder);
-    final currentSong = ref.watch(currentSongProvider).valueOrNull;
-    final heroEntry =
-        downloads
-            .where((entry) => entry.song.id == currentSong?.id)
-            .firstOrNull ??
-        downloads.firstOrNull;
-    final totalDuration = sortedSongs.fold<Duration>(
+    final allSortedSongs = sortCollectionSongs(allSongs, sortOrder);
+    final totalDuration = allSongs.fold<Duration>(
       Duration.zero,
       (total, song) => total + (song.duration ?? Duration.zero),
     );
@@ -136,252 +206,209 @@ class DownloadsScreen extends ConsumerWidget {
       0,
       (total, entry) => total + entry.bytes,
     );
+    final covers = allSongs
+        .take(3)
+        .map((song) => song.artworkUrl)
+        .toList(growable: false);
+    final hasDownloads = allSongs.isNotEmpty;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Descargas',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-        actions: [
-          PopupMenuButton<String>(
-            enabled: downloads.isNotEmpty,
-            onSelected: (value) {
-              if (value == 'clear') _clearAll(context, ref);
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(
-                value: 'clear',
-                child: Text('Borrar todas las descargas'),
+      body: AmbientBackground(
+        color: _accent,
+        child: SafeArea(
+          bottom: false,
+          child: CustomScrollView(
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
+            slivers: [
+              SliverToBoxAdapter(
+                child: _topBar(context, canClear: hasDownloads),
               ),
-            ],
-          ),
-          IconButton(
-            tooltip: 'Ordenar',
-            onPressed: () => _showSortDownloadsSheet(context, ref),
-            icon: const Icon(Icons.sort_rounded),
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
-      body: downloads.isEmpty
-          ? const EmptyState(
-              icon: Icons.download_done_rounded,
-              title: 'Todavía no hay descargas',
-              message: 'Descarga canciones, álbumes o playlists para escucharlas sin conexión.',
-            )
-          : CustomScrollView(
-              physics: const BouncingScrollPhysics(),
-              slivers: [
+              if (!hasDownloads)
+                SliverToBoxAdapter(
+                  child: CollectionEmptyState(
+                    accent: _accent,
+                    icon: Icons.download_done_rounded,
+                    title: 'Tu música,\nsin conexión',
+                    message: 'Descarga canciones, álbumes o playlists para escucharlas donde quieras.',
+                    actionLabel: 'Explorar música',
+                    onAction: () => _goToTab(1),
+                  ),
+                )
+              else ...[
+                SliverToBoxAdapter(
+                  child: CollectionHero(
+                    accent: _accent,
+                    eyebrow: 'Sin conexión',
+                    title: 'Siempre\ncontigo.',
+                    subtitle: 'Tu música, incluso sin internet.',
+                    meta:
+                        '${allSongs.length} ${allSongs.length == 1 ? 'canción' : 'canciones'} · ${totalDuration.hoursMinutes}',
+                    detail: '${formatBytes(totalBytes)} en tu dispositivo',
+                    covers: covers,
+                    emptyIcon: Icons.download_done_rounded,
+                    enabled: allSortedSongs.isNotEmpty,
+                    onPlay: () => _playAll(allSortedSongs, shuffle: false),
+                    onShuffle: () => _playAll(allSortedSongs, shuffle: true),
+                  ),
+                ),
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-                    child: Column(
+                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+                    child: Row(
                       children: [
-                        Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(30),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: .24),
-                                blurRadius: 38,
-                                spreadRadius: -6,
-                                offset: const Offset(0, 20),
-                              ),
-                            ],
-                          ),
-                          child: AlbumArt(
-                            url: heroEntry?.song.artworkUrl,
-                            fallbackUrl: heroEntry?.song.thumbnailUrl,
-                            size: 238,
-                            radius: 30,
+                        Expanded(
+                          child: SearchBarWidget(
+                            controller: _searchController,
+                            onChanged: _onSearchChanged,
+                            onSubmitted: _applySearch,
+                            hintText: 'Buscar descargas',
                           ),
                         ),
-                        const SizedBox(height: 20),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colors.primary.withValues(alpha: .12),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.offline_pin_rounded,
-                                size: 14,
-                                color: colors.primary,
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                'Disponible sin conexión',
-                                style: TextStyle(
-                                  color: colors.primary,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Descargas',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -1,
-                            height: 1.05,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          sortedSongs.length == 1
-                              ? '1 canción · ${totalDuration.hoursMinutes}'
-                              : '${sortedSongs.length} canciones · ${totalDuration.hoursMinutes}',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          '${formatBytes(totalBytes)} en tu dispositivo',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colors.onSurfaceVariant.withValues(
-                              alpha: .72,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: FilledButton.icon(
-                                onPressed: () => _playAll(
-                                  context,
-                                  ref,
-                                  sortedSongs,
-                                  shuffle: false,
-                                ),
-                                icon: const Icon(Icons.play_arrow_rounded),
-                                label: const Text('Reproducir'),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () => _playAll(
-                                  context,
-                                  ref,
-                                  sortedSongs,
-                                  shuffle: true,
-                                ),
-                                icon: const Icon(Icons.shuffle_rounded),
-                                label: const Text('Aleatorio'),
-                              ),
-                            ),
-                          ],
+                        const SizedBox(width: 10),
+                        CollectionActionButton(
+                          icon: Icons.sort_rounded,
+                          tooltip: 'Ordenar · ${_sortLabel(sortOrder)}',
+                          active: sortOrder != 'default',
+                          onPressed: _showSortSheet,
                         ),
                       ],
                     ),
                   ),
                 ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
-                    child: TextField(
-                      onChanged: (value) =>
-                          ref
-                                  .read(downloadsSearchQueryProvider.notifier)
-                                  .state =
-                              value,
-                      decoration: InputDecoration(
-                        hintText: 'Buscar descargas',
-                        hintStyle: TextStyle(
-                          color: colors.onSurfaceVariant.withValues(alpha: .6),
-                        ),
-                        prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                        suffixIcon: searchQuery.isNotEmpty
-                            ? IconButton(
-                                tooltip: 'Limpiar búsqueda',
-                                icon: const Icon(Icons.close_rounded, size: 20),
-                                onPressed: () =>
-                                    ref
-                                            .read(
-                                              downloadsSearchQueryProvider
-                                                  .notifier,
-                                            )
-                                            .state =
-                                        '',
-                              )
-                            : null,
-                        filled: true,
-                        fillColor: colors.surfaceContainerHighest,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(
-                            color: colors.primary,
-                            width: 1.5,
+                if (sortedSongs.isEmpty)
+                  SliverToBoxAdapter(
+                    child: CollectionEmptyState(
+                      accent: _accent,
+                      icon: Icons.search_off_rounded,
+                      title: 'Sin coincidencias',
+                      message:
+                          'No encontramos “$searchQuery” entre tus descargas.',
+                      actionLabel: 'Limpiar búsqueda',
+                      onAction: _clearSearch,
+                    ),
+                  )
+                else ...[
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(22, 22, 22, 8),
+                      child: Row(
+                        children: [
+                          Text(
+                            searchQuery.isEmpty
+                                ? 'En tu dispositivo'
+                                : 'Resultados',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -.35,
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Container(
+                              height: 1,
+                              color: colors.outlineVariant.withValues(
+                                alpha: .32,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            '${sortedSongs.length} · ${_shortSortLabel(sortOrder)}',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
-                    child: Row(
-                      children: [
-                        Text(
-                          'Todas las descargas',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -.3,
-                          ),
-                        ),
-                        const Spacer(),
-                        Text(
-                          '${sortedSongs.length}',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
+                  SliverList.builder(
+                    itemCount: sortedSongs.length,
+                    itemBuilder: (context, index) {
+                      final song = sortedSongs[index];
+                      final bytes = bytesById[song.id];
+                      return SongTile(
+                        song,
+                        editorial: true,
+                        subtitle: bytes == null
+                            ? null
+                            : '${artistsText(song.artists)} · ${formatBytes(bytes)}',
+                        playQueue: sortedSongs,
+                        startIndex: index,
+                      );
+                    },
+                  ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 28)),
+                ],
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _topBar(BuildContext context, {required bool canClear}) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: Row(
+        children: [
+          CollectionActionButton(
+            icon: Icons.arrow_back_rounded,
+            tooltip: 'Volver',
+            onPressed: () => context.pop(),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Descargas',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -.55,
                   ),
                 ),
-                SliverList.builder(
-                  itemCount: sortedSongs.length,
-                  itemBuilder: (context, index) {
-                    final song = sortedSongs[index];
-                    return SongTile(
-                      song,
-                      playQueue: sortedSongs,
-                      startIndex: index,
-                    );
-                  },
+                const SizedBox(height: 1),
+                Text(
+                  'Música sin conexión',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
-                const SliverToBoxAdapter(child: SizedBox(height: 30)),
               ],
             ),
+          ),
+          if (canClear) ...[
+            const SizedBox(width: 8),
+            CollectionMenuButton(
+              tooltip: 'Más opciones de descargas',
+              items: const [
+                PopupMenuItem(
+                  value: 'clear',
+                  child: Text('Borrar todas las descargas'),
+                ),
+              ],
+              onSelected: (value) {
+                if (value == 'clear') _clearAll();
+              },
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

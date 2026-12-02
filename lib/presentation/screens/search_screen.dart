@@ -144,17 +144,21 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
     if (value.trim().isEmpty && _voice.isListening) {
       unawaited(_voice.cancel());
     }
-    setState(() {
-      _input = value;
-      _showSuggestions = true;
-    });
+    // El texto se refleja solo en el panel de sugerencias mediante el
+    // controller. No reconstruimos toda la pantalla en cada pulsación: la
+    // barra, los tabs, el selector de ámbito y los chips se quedan intactos.
+    _input = value;
+    if (!_showSuggestions) {
+      setState(() => _showSuggestions = true);
+    }
     _debounce?.cancel();
     final normalized = value.trim();
     if (normalized.isEmpty) {
       if (_query.isNotEmpty) {
-        setState(() => _query = '');
+        _query = '';
         ref.read(searchQueryProvider.notifier).state = '';
         ref.read(ignoreSpellingProvider.notifier).state = false;
+        if (mounted) setState(() {});
       }
       return;
     }

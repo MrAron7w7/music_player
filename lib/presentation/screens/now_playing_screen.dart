@@ -705,17 +705,17 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                     imageUrl:
                         artworkUrlForSize(
                           song.artworkUrl ?? song.thumbnailUrl,
-                          targetSize: 1200,
+                          targetSize: 800,
                         ) ??
                         song.artworkUrl ??
                         song.thumbnailUrl!,
                     fit: BoxFit.cover,
-                    memCacheWidth: 1200,
-                    maxWidthDiskCache: 1200,
-                    filterQuality: FilterQuality.medium,
+                    memCacheWidth: 800,
+                    maxWidthDiskCache: 800,
+                    filterQuality: FilterQuality.low,
                     fadeInDuration: reduceMotion
                         ? Duration.zero
-                        : const Duration(milliseconds: 180),
+                        : const Duration(milliseconds: 140),
                     errorWidget: (context, url, error) =>
                         ColoredBox(color: immersiveBase),
                   ),

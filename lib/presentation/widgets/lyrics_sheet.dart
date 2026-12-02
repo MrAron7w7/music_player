@@ -538,28 +538,18 @@ class _LyricLine extends StatelessWidget {
         duration: reduceMotion
             ? Duration.zero
             : const Duration(milliseconds: 180),
-        child: AnimatedScale(
-          scale: reduceMotion
-              ? 1
-              : active
-              ? 1.08
-              : distance == 1
-              ? .98
-              : .94,
-          duration: reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          child: Text(
-            text,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.headlineSmall!.copyWith(
-              height: 1.3,
-              fontSize: 23,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -.2,
-              color: colors.onSurface,
-            ),
+        // Sin AnimatedScale: escalar texto en cada cambio de línea obliga a
+        // rasterizar de nuevo los glifos y provoca picos de raster en el
+        // auto-scroll. La opacidad ya marca la línea activa.
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.headlineSmall!.copyWith(
+            height: 1.3,
+            fontSize: 23,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -.2,
+            color: colors.onSurface,
           ),
         ),
       ),

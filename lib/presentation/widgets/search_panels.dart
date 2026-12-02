@@ -74,18 +74,28 @@ class SearchSuggestionsPanel extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final genre in genres.take(16))
-                  ActionChip(
+            // Lista horizontal perezosa: construir un Wrap con todos los
+            // géneros al abrir Buscar costaba ~40 ms de layout. Así sólo se
+            // crean los chips visibles y el resto se carga al deslizar.
+            SizedBox(
+              height: 38,
+              child: ListView.separated(
+                key: const PageStorageKey('search-genres'),
+                scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.zero,
+                itemCount: genres.length,
+                separatorBuilder: (context, index) =>
+                    const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final genre = genres[index];
+                  return ActionChip(
                     label: Text(genre),
                     onPressed: onGenreSelected == null
                         ? null
                         : () => onGenreSelected!(genre),
-                  ),
-              ],
+                  );
+                },
+              ),
             ),
             const SizedBox(height: 20),
           ],

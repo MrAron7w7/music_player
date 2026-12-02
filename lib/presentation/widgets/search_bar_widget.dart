@@ -36,50 +36,20 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
       widget.focusNode ?? (_ownedFocusNode ??= FocusNode());
 
   @override
-  void initState() {
-    super.initState();
-    _focusNode.addListener(_onFocusChanged);
-    widget.controller.addListener(_onTextChanged);
-  }
-
-  @override
-  void didUpdateWidget(covariant SearchBarWidget oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.focusNode != widget.focusNode) {
-      (oldWidget.focusNode ?? _ownedFocusNode)?.removeListener(_onFocusChanged);
-      _focusNode.addListener(_onFocusChanged);
-    }
-  }
-
-  @override
   void dispose() {
-    _focusNode.removeListener(_onFocusChanged);
-    widget.controller.removeListener(_onTextChanged);
     _ownedFocusNode?.dispose();
     super.dispose();
   }
 
-  void _onFocusChanged() => setState(() {});
-  void _onTextChanged() => setState(() {});
-
   @override
   Widget build(BuildContext context) {
-    final actions = <Widget>[
+    final fixedActions = <Widget>[
       if (widget.onVoiceSearch != null)
         _VoiceSearchButton(
           listening: widget.isListening,
           onPressed: widget.onVoiceSearch!,
         ),
       if (widget.trailing != null) widget.trailing!,
-      if (widget.controller.text.isNotEmpty)
-        IconButton(
-          tooltip: 'Limpiar búsqueda',
-          onPressed: () {
-            widget.controller.clear();
-            widget.onChanged('');
-          },
-          icon: const Icon(Icons.close_rounded),
-        ),
     ];
     return Material(
       color: Theme.of(context).colorScheme.surfaceContainerHigh,
@@ -98,9 +68,25 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
           decoration: InputDecoration(
             hintText: widget.hintText,
             prefixIcon: const Icon(Icons.search_rounded),
-            suffixIcon: actions.isEmpty
-                ? null
-                : Row(mainAxisSize: MainAxisSize.min, children: actions),
+            suffixIcon: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: widget.controller,
+              builder: (context, value, _) {
+                final actions = <Widget>[
+                  ...fixedActions,
+                  if (value.text.isNotEmpty)
+                    IconButton(
+                      tooltip: 'Limpiar búsqueda',
+                      onPressed: () {
+                        widget.controller.clear();
+                        widget.onChanged('');
+                      },
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                ];
+                if (actions.isEmpty) return const SizedBox.shrink();
+                return Row(mainAxisSize: MainAxisSize.min, children: actions);
+              },
+            ),
             contentPadding: const EdgeInsets.symmetric(vertical: 14),
           ),
         ),

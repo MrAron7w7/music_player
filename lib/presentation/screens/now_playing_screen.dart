@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/utils/artwork_url.dart';
-import '../../core/theme/glass/glass_components.dart' as glass;
 import '../../data/models/song_model.dart';
 import '../../providers/downloads_providers.dart';
 import '../../providers/library_providers.dart';
@@ -18,6 +17,7 @@ import '../../providers/settings_providers.dart';
 import '../widgets/album_art.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/lyrics_sheet.dart';
+import '../widgets/marquee_text.dart';
 import '../widgets/player_controls.dart';
 import '../widgets/player_seek_bar.dart';
 
@@ -65,19 +65,24 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
   Future<void> _showLyrics(SongModel song) async {
     HapticFeedback.selectionClick();
     setState(() => _lyricsOpen = true);
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: .55),
-      showDragHandle: false,
-      builder: (_) => LyricsSheet(
-        songId: song.id,
-        title: song.title,
-        artist: song.artists.join(', '),
-        artworkUrl: song.artworkUrl,
-        fallbackArtworkUrl: song.thumbnailUrl,
+    await Navigator.of(context).push<void>(
+      PageRouteBuilder<void>(
+        fullscreenDialog: true,
+        pageBuilder: (context, animation, secondaryAnimation) => Scaffold(
+          body: SafeArea(
+            child: LyricsSheet(
+              fullScreen: true,
+              songId: song.id,
+              title: song.title,
+              artist: song.artists.join(', '),
+              artworkUrl: song.artworkUrl,
+              fallbackArtworkUrl: song.thumbnailUrl,
+            ),
+          ),
+        ),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+            FadeTransition(opacity: animation, child: child),
+        transitionDuration: const Duration(milliseconds: 220),
       ),
     );
     if (mounted) setState(() => _lyricsOpen = false);
@@ -694,18 +699,19 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
           body: Stack(
             fit: StackFit.expand,
             children: [
-              if (dynamicTheme && song.artworkUrl != null)
+              if (song.artworkUrl != null || song.thumbnailUrl != null)
                 RepaintBoundary(
                   child: CachedNetworkImage(
                     imageUrl:
                         artworkUrlForSize(
-                          song.thumbnailUrl ?? song.artworkUrl,
-                          targetSize: 64,
+                          song.artworkUrl ?? song.thumbnailUrl,
+                          targetSize: 1200,
                         ) ??
-                        song.artworkUrl!,
+                        song.artworkUrl ??
+                        song.thumbnailUrl!,
                     fit: BoxFit.cover,
-                    memCacheWidth: 64,
-                    maxWidthDiskCache: 64,
+                    memCacheWidth: 1200,
+                    maxWidthDiskCache: 1200,
                     filterQuality: FilterQuality.medium,
                     fadeInDuration: reduceMotion
                         ? Duration.zero
@@ -808,53 +814,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                           .skipToPrevious();
                                     }
                                   },
-                                  child: AnimatedSwitcher(
-                                    duration: reduceMotion
-                                        ? Duration.zero
-                                        : const Duration(milliseconds: 300),
-                                    switchInCurve: Curves.easeOutCubic,
-                                    switchOutCurve: Curves.easeInCubic,
-                                    transitionBuilder: (child, animation) =>
-                                        FadeTransition(
-                                          opacity: animation,
-                                          child: ScaleTransition(
-                                            scale: Tween<double>(
-                                              begin: .96,
-                                              end: 1,
-                                            ).animate(animation),
-                                            child: child,
-                                          ),
-                                        ),
-                                    child: Hero(
-                                      key: ValueKey(song.id),
-                                      tag: 'art-${song.id}',
-                                      child: Container(
-                                        decoration: BoxDecoration(
-                                          borderRadius: BorderRadius.circular(
-                                            24,
-                                          ),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: Colors.black.withValues(
-                                                alpha: .52,
-                                              ),
-                                              blurRadius: 34,
-                                              spreadRadius: -8,
-                                              offset: const Offset(0, 18),
-                                            ),
-                                          ],
-                                        ),
-                                        child: AlbumArt(
-                                          url: song.artworkUrl,
-                                          fallbackUrl: song.thumbnailUrl,
-                                          size: artSize,
-                                          radius: 23,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
+                                  child: SizedBox(height: artSize * 1),
                                 ),
-                                const SizedBox(height: 26),
+                                const SizedBox(height: 18),
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -879,19 +841,18 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                            Text(
-                                              song.title,
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
+                                            MarqueeText(
+                                              key: ValueKey('title-${song.id}'),
+                                              text: song.title,
                                               style: theme
                                                   .textTheme
                                                   .headlineSmall
                                                   ?.copyWith(
                                                     color: Colors.white,
-                                                    fontSize: 27,
+                                                    fontSize: 23,
                                                     height: 1.14,
                                                     fontWeight: FontWeight.w800,
-                                                    letterSpacing: -1,
+                                                    letterSpacing: -.5,
                                                   ),
                                             ),
                                             const SizedBox(height: 8),
@@ -971,14 +932,14 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                       icon: Icons.lyrics_rounded,
                                       active: _lyricsOpen,
                                       size: 52,
-                                      iconSize: 24,
+                                      iconSize: 22,
                                       onPressed: () => _showLyrics(song),
                                     ),
                                     _GlassIconButton(
                                       tooltip: 'Cola de reproducción',
                                       icon: Icons.queue_music_rounded,
                                       size: 52,
-                                      iconSize: 25,
+                                      iconSize: 22,
                                       onPressed: _showQueue,
                                     ),
                                   ],
@@ -1109,18 +1070,28 @@ class _GlassIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return glass.GlassIconButton(
-      label: tooltip,
-      icon: icon,
-      onPressed: () {
-        HapticFeedback.selectionClick();
-        onPressed();
-      },
-      size: size,
-      iconSize: iconSize,
-      active: active,
-      iconColor: iconColor ?? Colors.white.withValues(alpha: active ? 1 : .84),
-      surfaceTint: const Color(0xFF11151D),
+    return Tooltip(
+      message: tooltip,
+      child: IconButton(
+        tooltip: null,
+        onPressed: () {
+          HapticFeedback.selectionClick();
+          onPressed();
+        },
+        icon: Icon(
+          icon,
+          size: iconSize,
+          color: iconColor ?? Colors.white.withValues(alpha: active ? 1 : .84),
+        ),
+        style: IconButton.styleFrom(
+          foregroundColor: Colors.white,
+          minimumSize: Size(size, size),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          padding: EdgeInsets.zero,
+          backgroundColor: Colors.transparent,
+          shadowColor: Colors.transparent,
+        ),
+      ),
     );
   }
 }

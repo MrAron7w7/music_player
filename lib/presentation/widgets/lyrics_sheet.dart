@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/music_providers.dart';
 import '../../providers/player_providers.dart';
+import 'player_controls.dart';
+import 'player_seek_bar.dart';
 import 'album_art.dart';
 
 /// Letras a pantalla completa con resaltado sincronizado, auto-scroll suave y
@@ -15,6 +17,7 @@ class LyricsSheet extends ConsumerStatefulWidget {
     this.artist = '',
     this.artworkUrl,
     this.fallbackArtworkUrl,
+    this.fullScreen = false,
   });
 
   final String songId;
@@ -22,6 +25,7 @@ class LyricsSheet extends ConsumerStatefulWidget {
   final String artist;
   final String? artworkUrl;
   final String? fallbackArtworkUrl;
+  final bool fullScreen;
 
   @override
   ConsumerState<LyricsSheet> createState() => _LyricsSheetState();
@@ -36,6 +40,7 @@ class _LyricsSheetState extends ConsumerState<LyricsSheet> {
   List<Map<String, dynamic>> _cachedLines = const [];
   DateTime? _pauseAutoScrollUntil;
   List<GlobalKey> _lineKeys = const [];
+  String? _activeSongId;
 
   bool get _autoScrollPaused =>
       _pauseAutoScrollUntil != null &&
@@ -84,7 +89,7 @@ class _LyricsSheetState extends ConsumerState<LyricsSheet> {
 
   void _retry() {
     _lastScrolledLine = -1;
-    ref.invalidate(songLyricsProvider(widget.songId));
+    ref.invalidate(songLyricsProvider(_activeSongId ?? widget.songId));
   }
 
   @override
@@ -94,7 +99,24 @@ class _LyricsSheetState extends ConsumerState<LyricsSheet> {
     final accent =
         ref.watch(albumArtColorProvider.select((state) => state.valueOrNull)) ??
         colors.primary;
-    final lyrics = ref.watch(songLyricsProvider(widget.songId));
+    final liveSong = ref.watch(currentSongProvider).valueOrNull;
+    final songId = liveSong?.id ?? widget.songId;
+    final title = liveSong?.title ?? widget.title;
+    final artist = liveSong?.artists.join(', ') ?? widget.artist;
+    final artworkUrl = liveSong?.artworkUrl ?? widget.artworkUrl;
+    final fallbackArtworkUrl =
+        liveSong?.thumbnailUrl ?? widget.fallbackArtworkUrl;
+    if (_activeSongId != songId) {
+      _activeSongId = songId;
+      _lastScrolledLine = -1;
+      _activeIndex = -1;
+      _timed = false;
+      _timedLines = const [];
+      _cachedLyricsPayload = null;
+      _cachedLines = const [];
+      _lineKeys = const [];
+    }
+    final lyrics = ref.watch(songLyricsProvider(songId));
 
     // Solo se reconstruye cuando cambia la línea activa, no en cada tick de
     // posición. Mantiene el desplazamiento fluido incluso con letras largas.
@@ -115,10 +137,10 @@ class _LyricsSheetState extends ConsumerState<LyricsSheet> {
     });
 
     return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: .9,
-      minChildSize: .55,
-      maxChildSize: .97,
+      expand: widget.fullScreen,
+      initialChildSize: widget.fullScreen ? 1 : .9,
+      minChildSize: widget.fullScreen ? 1 : .55,
+      maxChildSize: widget.fullScreen ? 1 : .97,
       builder: (context, sheetController) {
         if (_scrollScheduled && _activeIndex >= 0) {
           _scrollScheduled = false;
@@ -128,7 +150,9 @@ class _LyricsSheetState extends ConsumerState<LyricsSheet> {
           });
         }
         return ClipRRect(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+          borderRadius: widget.fullScreen
+              ? BorderRadius.zero
+              : const BorderRadius.vertical(top: Radius.circular(30)),
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -145,22 +169,24 @@ class _LyricsSheetState extends ConsumerState<LyricsSheet> {
             ),
             child: Column(
               children: [
-                const SizedBox(height: 8),
-                Container(
-                  width: 38,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: colors.onSurface.withValues(alpha: .22),
-                    borderRadius: BorderRadius.circular(4),
+                if (!widget.fullScreen) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: colors.onSurface.withValues(alpha: .22),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
                   ),
-                ),
+                ],
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 14, 10, 10),
                   child: Row(
                     children: [
                       AlbumArt(
-                        url: widget.artworkUrl,
-                        fallbackUrl: widget.fallbackArtworkUrl,
+                        url: artworkUrl,
+                        fallbackUrl: fallbackArtworkUrl,
                         size: 44,
                         radius: 10,
                       ),
@@ -179,7 +205,7 @@ class _LyricsSheetState extends ConsumerState<LyricsSheet> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              widget.title,
+                              title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.titleMedium?.copyWith(
@@ -187,9 +213,9 @@ class _LyricsSheetState extends ConsumerState<LyricsSheet> {
                                 letterSpacing: -.2,
                               ),
                             ),
-                            if (widget.artist.isNotEmpty)
+                            if (artist.isNotEmpty)
                               Text(
-                                widget.artist,
+                                artist,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodySmall?.copyWith(
@@ -275,11 +301,11 @@ class _LyricsSheetState extends ConsumerState<LyricsSheet> {
                             ListView.builder(
                               controller: sheetController,
                               physics: const BouncingScrollPhysics(),
-                              padding: const EdgeInsets.fromLTRB(
+                              padding: EdgeInsets.fromLTRB(
                                 28,
                                 26,
                                 28,
-                                120,
+                                widget.fullScreen ? 28 : 120,
                               ),
                               itemCount:
                                   (timed ? 1 : 0) +
@@ -404,6 +430,21 @@ class _LyricsSheetState extends ConsumerState<LyricsSheet> {
                     },
                   ),
                 ),
+                if (widget.fullScreen)
+                  SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          PlayerSeekBar(fallbackDuration: liveSong?.duration),
+                          const SizedBox(height: 4),
+                          const PlayerControls(),
+                        ],
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

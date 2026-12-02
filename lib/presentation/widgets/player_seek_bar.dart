@@ -54,13 +54,13 @@ class _PlayerSeekBarState extends ConsumerState<PlayerSeekBar> {
       children: [
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
-            trackHeight: 5,
+            trackHeight: 2.5,
             activeTrackColor: foreground,
             inactiveTrackColor: foreground.withValues(alpha: .18),
             thumbColor: foreground,
             overlayColor: foreground.withValues(alpha: .10),
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6.5),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4.5),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
             trackShape: const RoundedRectSliderTrackShape(),
             showValueIndicator: ShowValueIndicator.never,
           ),

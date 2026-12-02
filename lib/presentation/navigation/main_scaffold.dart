@@ -207,13 +207,18 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
                   duration: media.disableAnimations
                       ? Duration.zero
                       : const Duration(milliseconds: 180),
-                  child: GlassSurface(
-                    radius: 22,
+                  child: Center(
                     child: SizedBox(
-                      height: 58,
-                      child: _MusicNavigationBar(
-                        index: index,
-                        onSelected: (i) => _selectTab(i, index),
+                      width: media.size.width * .6,
+                      child: GlassSurface(
+                        radius: 28,
+                        child: SizedBox(
+                          height: 54,
+                          child: _MusicNavigationBar(
+                            index: index,
+                            onSelected: (i) => _selectTab(i, index),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -261,7 +266,7 @@ class _MusicNavigationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
@@ -309,10 +314,10 @@ class _NavDockItem extends StatelessWidget {
             ? Duration.zero
             : const Duration(milliseconds: 280),
         curve: Curves.easeOutCubic,
-        height: 46,
+        height: 44,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          color: selected ? colors.primaryContainer : Colors.transparent,
+          color: Colors.transparent,
         ),
         child: Tooltip(
           message: label,
@@ -339,24 +344,10 @@ class _NavDockItem extends StatelessWidget {
                     child: Icon(
                       selected ? selectedIcon : icon,
                       key: ValueKey(selected),
-                      size: 20,
+                      size: 19,
                       color: selected
-                          ? colors.onPrimaryContainer
-                          : colors.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      fontSize: 9.5,
-                      height: 1,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: selected
-                          ? colors.onPrimaryContainer
-                          : colors.onSurfaceVariant,
+                          ? colors.primary
+                          : colors.onSurfaceVariant.withValues(alpha: .72),
                     ),
                   ),
                 ],

@@ -221,119 +221,154 @@ class _LibrarySectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Material(
-      color: colors.surfaceContainerHigh,
+      color: colors.surfaceContainerLow,
       borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Ink(
-          decoration: BoxDecoration(color: colors.surfaceContainerHigh),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (coverUrl != null)
-                CachedNetworkImage(
-                  imageUrl: coverUrl!,
-                  fit: BoxFit.cover,
-                  memCacheWidth: 420,
-                  memCacheHeight: 560,
-                  fadeInDuration: const Duration(milliseconds: 180),
-                  errorWidget: (context, url, error) => const SizedBox.shrink(),
-                ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.black.withValues(alpha: .08),
-                      Colors.black.withValues(alpha: .35),
-                      Colors.black.withValues(alpha: .90),
-                    ],
-                    stops: const [0, .38, 1],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              flex: 7,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (coverUrl != null)
+                    CachedNetworkImage(
+                      imageUrl: coverUrl!,
+                      fit: BoxFit.cover,
+                      memCacheWidth: 440,
+                      memCacheHeight: 440,
+                      fadeInDuration: const Duration(milliseconds: 180),
+                      errorWidget: (context, url, error) =>
+                          _ArtworkPlaceholder(icon: icon),
+                    )
+                  else
+                    _ArtworkPlaceholder(icon: icon),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x18000000), Color(0x58000000)],
+                      ),
+                    ),
                   ),
-                ),
+                  Positioned(
+                    top: 11,
+                    left: 11,
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: .35),
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: .2),
+                        ),
+                      ),
+                      child: Icon(icon, color: Colors.white, size: 19),
+                    ),
+                  ),
+                  Positioned(
+                    top: 11,
+                    right: 11,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: .42),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        countLabel,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              Padding(
-                padding: const EdgeInsets.all(17),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            ),
+            Expanded(
+              flex: 4,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(13, 10, 10, 8),
+                child: Row(
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: .17),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: .14),
-                            ),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -.2,
+                                ),
                           ),
-                          child: Icon(icon, color: Colors.white, size: 22),
-                        ),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 5,
+                          const SizedBox(height: 3),
+                          Text(
+                            '$detailLabel · $subtitle',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                  fontSize: 10,
+                                ),
                           ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: .38),
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: Colors.white24),
-                          ),
-                          child: Text(
-                            detailLabel,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Spacer(),
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 21,
-                        height: 1.05,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -.7,
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      countLabel,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: .86),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: .64),
-                        fontSize: 10.5,
-                        height: 1.25,
-                        fontWeight: FontWeight.w500,
-                      ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 17,
+                      color: colors.onSurfaceVariant,
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ArtworkPlaceholder extends StatelessWidget {
+  const _ArtworkPlaceholder({required this.icon});
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [colors.primaryContainer, colors.tertiaryContainer],
+        ),
+      ),
+      child: Center(
+        child: Icon(
+          icon,
+          size: 58,
+          color: colors.onPrimaryContainer.withValues(alpha: .65),
         ),
       ),
     );

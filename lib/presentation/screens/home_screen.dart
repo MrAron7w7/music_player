@@ -94,7 +94,6 @@ class HomeScreen extends ConsumerWidget {
                   _reveal(const _GreetingHeader()),
                   if (offline) const _OfflineBanner(),
                   //_reveal(const _RecentChips(), delay: 20),
-                  _reveal(const _ContinueListeningSection(), delay: 40),
                   _reveal(const _DailyMixesSection(), delay: 60),
                   if (!offline) _reveal(const _TrendingSection(), delay: 100),
                   if (!offline) _reveal(const _GenresSection(), delay: 120),

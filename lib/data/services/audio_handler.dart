@@ -515,12 +515,30 @@ class MusicAudioHandler extends BaseAudioHandler
     playbackState.add(
       playbackState.value.copyWith(
         controls: [
+          MediaControl.custom(
+            androidIcon: _shuffleMode == AudioServiceShuffleMode.all
+                ? 'drawable/ic_shuffle_on'
+                : 'drawable/ic_shuffle',
+            label: _shuffleMode == AudioServiceShuffleMode.all
+                ? 'Desactivar aleatorio'
+                : 'Activar aleatorio',
+            name: 'toggleShuffle',
+          ),
           MediaControl.skipToPrevious,
           playing ? MediaControl.pause : MediaControl.play,
           MediaControl.skipToNext,
+          MediaControl.custom(
+            androidIcon: _isCurrentSongFavorite
+                ? 'drawable/ic_favorite'
+                : 'drawable/ic_favorite_border',
+            label: _isCurrentSongFavorite
+                ? 'Quitar de favoritos'
+                : 'Añadir a favoritos',
+            name: 'toggleFavorite',
+          ),
         ],
         systemActions: const {MediaAction.seek},
-        androidCompactActionIndices: const [0, 1, 2],
+        androidCompactActionIndices: const [1, 2, 3],
         processingState: processing,
         playing: playing,
         updatePosition: _needsLoad ? _resumePosition : _active.position,
@@ -1560,6 +1578,35 @@ class MusicAudioHandler extends BaseAudioHandler
   Future<void> setRepeatMode(AudioServiceRepeatMode repeatMode) async {
     _repeatMode = repeatMode;
     _broadcastState();
+  }
+
+  bool get _isCurrentSongFavorite =>
+      currentSong != null && (favorites?.containsKey(currentSong!.id) ?? false);
+
+  @override
+  Future<dynamic> customAction(
+    String name, [
+    Map<String, dynamic>? extras,
+  ]) async {
+    final song = currentSong;
+    if (name == 'toggleShuffle') {
+      await setShuffleMode(
+        _shuffleMode == AudioServiceShuffleMode.all
+            ? AudioServiceShuffleMode.none
+            : AudioServiceShuffleMode.all,
+      );
+      return null;
+    }
+    if (name == 'toggleFavorite' && song != null && favorites != null) {
+      if (favorites!.containsKey(song.id)) {
+        await favorites!.delete(song.id);
+      } else {
+        await favorites!.put(song.id, song.toJson());
+      }
+      _lastStateSignature = '';
+      _broadcastState(force: true);
+    }
+    return null;
   }
 
   @override

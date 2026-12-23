@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/explore_models.dart';
 import '../../providers/explore_providers.dart';
@@ -104,9 +104,8 @@ class _ChartsBody extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
           child: Text(
             'Listas destacadas',
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
           ),
         ),
         for (final playlist in charts.playlists)
@@ -122,9 +121,8 @@ class _ChartsBody extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
           child: Text(
             'Artistas en tendencia',
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
           ),
         ),
         for (final artist in charts.artists)

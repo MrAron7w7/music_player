@@ -168,3 +168,21 @@ final cacheUsageProvider = FutureProvider.autoDispose<CacheUsage>((ref) async {
     coverMemoryBytes: PaintingBinding.instance.imageCache.currentSizeBytes,
   );
 });
+
+final onlineMotionArtEnabledProvider = StateProvider<bool>(
+  (ref) =>
+      ref
+          .watch(localRepositoryProvider)
+          .settings
+          .get('onlineMotionArt', defaultValue: false) ==
+      true,
+);
+
+final audioVisualizerEnabledProvider = StateProvider<bool>(
+  (ref) =>
+      ref
+          .watch(localRepositoryProvider)
+          .settings
+          .get('audioVisualizer', defaultValue: false) ==
+      true,
+);

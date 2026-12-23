@@ -7,7 +7,7 @@
 String? artworkUrlForSize(String? source, {required int targetSize}) {
   if (source == null || source.isEmpty) return null;
   final uri = Uri.tryParse(source);
-  if (uri == null) return source;
+  if (uri == null || uri.scheme == 'file') return source;
 
   if ((uri.host == 'i.ytimg.com' || uri.host == 'img.youtube.com') &&
       uri.pathSegments.length >= 3) {

@@ -1,7 +1,7 @@
 name: music_app
 description: Simple Music – reproductor de música personal, simple y oscuro.
 publish_to: "none"
-version: 3.5.0+22
+version: 3.6.0+21
 environment:
   sdk: ^3.13.4
 dependencies:
@@ -23,7 +23,7 @@ dependencies:
   cached_network_image: ^3.4.1
   flutter_cache_manager: ^3.4.5
   go_router: ^14.6.2
-  google_fonts: ^6.2.1
+  google_fonts: ^9.0.0
   path_provider: ^2.1.5
   permission_handler: ^11.3.1
   intl: ^0.20.2
@@ -42,6 +42,11 @@ dependencies:
   share_plus: 13.3.1
   crypto: 3.0.7
   path: 1.9.1
+  material_ui: any
+  video_player: ^2.14.1
+dependency_overrides:
+  video_player_android:
+    path: third_party/video_player_android
 dev_dependencies:
   flutter_test:
     sdk: flutter

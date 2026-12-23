@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/utils/extensions.dart';
 import '../../core/utils/helpers.dart';
@@ -156,8 +156,8 @@ class SongTile extends ConsumerWidget {
           children: [
             ListTile(
               leading: AlbumArt(
-                url: song.artworkUrl,
-                fallbackUrl: song.thumbnailUrl,
+                url: service.localArtworkUri(song.id) ?? song.artworkUrl,
+                fallbackUrl: song.artworkUrl ?? song.thumbnailUrl,
                 size: 46,
               ),
               title: Text(song.title),
@@ -290,8 +290,12 @@ class SongTile extends ConsumerWidget {
                   clipBehavior: Clip.none,
                   children: [
                     AlbumArt(
-                      url: song.artworkUrl,
-                      fallbackUrl: song.thumbnailUrl,
+                      url:
+                          ref
+                              .read(downloadServiceProvider)
+                              .localArtworkUri(song.id) ??
+                          song.artworkUrl,
+                      fallbackUrl: song.artworkUrl ?? song.thumbnailUrl,
                       size: 52,
                       radius: 15,
                     ),

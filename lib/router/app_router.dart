@@ -1,14 +1,15 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../data/models/home_models.dart';
 import '../presentation/navigation/main_scaffold.dart';
+import '../presentation/screens/advanced_cache_screen.dart';
 import '../presentation/screens/album_detail_screen.dart';
 import '../presentation/screens/artist_screen.dart';
-import '../presentation/screens/advanced_cache_screen.dart';
-import '../presentation/screens/library_backup_screen.dart';
 import '../presentation/screens/charts_screen.dart';
 import '../presentation/screens/downloads_screen.dart';
 import '../presentation/screens/genre_screen.dart';
+import '../presentation/screens/library_backup_screen.dart';
 import '../presentation/screens/library_collection_screen.dart';
 import '../presentation/screens/mix_detail_screen.dart';
 import '../presentation/screens/now_playing_screen.dart';
@@ -17,7 +18,6 @@ import '../presentation/screens/playlists_screen.dart';
 import '../presentation/screens/public_playlist_screen.dart';
 import '../presentation/screens/see_all_screen.dart';
 import '../presentation/screens/stats_screen.dart';
-import '../data/models/home_models.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 

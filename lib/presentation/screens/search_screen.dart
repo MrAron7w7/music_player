@@ -1,14 +1,14 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../core/services/voice_search_controller.dart';
 import '../../data/models/artist_model.dart';
-import '../../data/models/search_models.dart';
 import '../../data/models/home_models.dart';
+import '../../data/models/search_models.dart';
 import '../../data/models/song_model.dart';
 import '../../data/repositories/music_repository.dart' show AudioQuality;
 import '../../providers/downloads_providers.dart';

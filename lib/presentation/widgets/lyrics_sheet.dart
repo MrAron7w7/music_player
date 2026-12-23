@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../providers/music_providers.dart';
 import '../../providers/player_providers.dart';
+import 'album_art.dart';
 import 'player_controls.dart';
 import 'player_seek_bar.dart';
-import 'album_art.dart';
 
 /// Letras a pantalla completa con resaltado sincronizado, auto-scroll suave y
 /// una estética inspirada en Apple Music.

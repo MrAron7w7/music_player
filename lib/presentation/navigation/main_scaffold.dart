@@ -1,15 +1,15 @@
 import 'dart:ui' show FrameTiming;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/glass/glass_components.dart';
+import '../../core/theme/glass/glass_quality.dart';
+import '../../core/theme/glass/glass_surface.dart';
 import '../../providers/navigation_providers.dart';
 import '../../providers/player_providers.dart';
-import '../../core/theme/glass/glass_surface.dart';
-import '../../core/theme/glass/glass_quality.dart';
-import '../../core/theme/glass/glass_components.dart';
 import '../screens/home_screen.dart';
 import '../screens/library_screen.dart';
 import '../screens/search_screen.dart';

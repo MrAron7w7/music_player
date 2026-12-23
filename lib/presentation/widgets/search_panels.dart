@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/search_models.dart';
 
@@ -84,8 +84,7 @@ class SearchSuggestionsPanel extends StatelessWidget {
                 scrollDirection: Axis.horizontal,
                 padding: EdgeInsets.zero,
                 itemCount: genres.length,
-                separatorBuilder: (context, index) =>
-                    const SizedBox(width: 8),
+                separatorBuilder: (context, index) => const SizedBox(width: 8),
                 itemBuilder: (context, index) {
                   final genre = genres[index];
                   return ActionChip(
@@ -239,9 +238,8 @@ class SearchSelectionBar extends StatelessWidget {
             Expanded(
               child: Text(
                 count == 1 ? '1 seleccionada' : '$count seleccionadas',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
             ),
             IconButton(

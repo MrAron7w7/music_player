@@ -1,5 +1,7 @@
+import 'dart:io';
+
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/utils/artwork_url.dart';
 
@@ -18,9 +20,42 @@ class AlbumArt extends StatelessWidget {
 
   double get _resolvedSize => size.isFinite && size > 0 ? size : 512;
 
-  Widget _networkArt(BuildContext context) {
+  Widget _imageArt(BuildContext context) {
     final source = url;
-    if (source == null) return _fallback(context);
+    if (source == null || source.isEmpty) return _fallback(context);
+
+    final uri = Uri.tryParse(source);
+    if (uri != null && uri.scheme == 'file') {
+      final decodeSize =
+          (_resolvedSize * MediaQuery.devicePixelRatioOf(context))
+              .round()
+              .clamp(64, 768)
+              .toInt();
+      final file = File(uri.toFilePath());
+      return Image.file(
+        file,
+        fit: BoxFit.cover,
+        cacheWidth: decodeSize,
+        filterQuality: FilterQuality.low,
+        gaplessPlayback: true,
+        errorBuilder: (context, error, stackTrace) {
+          final netFallback = fallbackUrl;
+          if (netFallback != null &&
+              netFallback.isNotEmpty &&
+              netFallback != source) {
+            return _networkArt(context, overrideUrl: netFallback);
+          }
+          return _fallback(context);
+        },
+      );
+    }
+
+    return _networkArt(context);
+  }
+
+  Widget _networkArt(BuildContext context, {String? overrideUrl}) {
+    final source = overrideUrl ?? url;
+    if (source == null || source.isEmpty) return _fallback(context);
 
     final decodeSize = (_resolvedSize * MediaQuery.devicePixelRatioOf(context))
         .round()
@@ -68,7 +103,7 @@ class AlbumArt extends StatelessWidget {
       width: size,
       height: size,
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: _networkArt(context),
+      child: _imageArt(context),
     ),
   );
 }

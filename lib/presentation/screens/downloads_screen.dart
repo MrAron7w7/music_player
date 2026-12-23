@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/glass/glass_components.dart';
@@ -206,9 +206,13 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
       0,
       (total, entry) => total + entry.bytes,
     );
+    final downloadService = ref.watch(downloadServiceProvider);
     final covers = allSongs
         .take(3)
-        .map((song) => song.artworkUrl)
+        .map(
+          (song) =>
+              downloadService.localArtworkUri(song.id) ?? song.artworkUrl,
+        )
         .toList(growable: false);
     final hasDownloads = allSongs.isNotEmpty;
 

@@ -1,12 +1,12 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'core/theme/app_theme.dart';
-import 'providers/player_providers.dart';
-import 'providers/settings_providers.dart';
 import 'presentation/widgets/home_widget_sync.dart';
 import 'presentation/widgets/permission_onboarding.dart';
 import 'presentation/widgets/update_check_host.dart';
+import 'providers/player_providers.dart';
+import 'providers/settings_providers.dart';
 import 'router/app_router.dart';
 
 class MusicApp extends ConsumerWidget {

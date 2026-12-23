@@ -8,13 +8,13 @@ import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:palette_generator_plus/palette_generator_plus.dart';
 
+import '../core/utils/artwork_url.dart';
+import '../data/models/song_model.dart';
 import '../data/services/app_cache.dart';
 import '../data/services/audio_handler.dart';
-import '../data/models/song_model.dart';
-import '../core/utils/artwork_url.dart';
 import 'cache_providers.dart';
 
 final Map<String, Color> _albumColorCache = <String, Color>{};

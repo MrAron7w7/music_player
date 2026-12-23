@@ -1,9 +1,9 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -521,6 +521,45 @@ class SettingsScreen extends ConsumerWidget {
             _SettingsSection(
               title: 'REPRODUCCIÓN',
               children: [
+                _SettingsTile(
+                  icon: Icons.motion_photos_on_outlined,
+                  title: 'Portadas animadas en línea',
+                  subtitle: 'Busca fondos de álbum en Apple Music al abrir el reproductor',
+                  trailing: Switch.adaptive(
+                    value: ref.watch(onlineMotionArtEnabledProvider),
+                    onChanged: (enabled) async {
+                      ref.read(onlineMotionArtEnabledProvider.notifier).state =
+                          enabled;
+                      await ref
+                          .read(localRepositoryProvider)
+                          .settings
+                          .put('onlineMotionArt', enabled);
+                    },
+                  ),
+                ),
+                if (Platform.isAndroid)
+                  _SettingsTile(
+                    icon: Icons.equalizer_rounded,
+                    title: 'Visualizador de audio',
+                    subtitle: 'Espectro del audio. Android requiere permiso de micrófono.',
+                    trailing: Switch.adaptive(
+                      value: ref.watch(audioVisualizerEnabledProvider),
+                      onChanged: (enabled) async {
+                        if (enabled &&
+                            !await Permission.microphone.request().isGranted) {
+                          return;
+                        }
+                        ref
+                                .read(audioVisualizerEnabledProvider.notifier)
+                                .state =
+                            enabled;
+                        await ref
+                            .read(localRepositoryProvider)
+                            .settings
+                            .put('audioVisualizer', enabled);
+                      },
+                    ),
+                  ),
                 _SettingsTile(
                   icon: Icons.graphic_eq_rounded,
                   title: 'Calidad de audio',

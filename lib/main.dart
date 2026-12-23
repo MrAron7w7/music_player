@@ -1,35 +1,35 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:audio_service/audio_service.dart';
+import 'package:audio_session/audio_session.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:audio_service/audio_service.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:ytmusicapi_dart/ytmusicapi_dart.dart';
-import 'package:youtube_explode_dart/youtube_explode_dart.dart';
-import 'package:audio_session/audio_session.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:youtube_explode_dart/youtube_explode_dart.dart';
+import 'package:ytmusicapi_dart/ytmusicapi_dart.dart';
 
 import 'app.dart';
 import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
+import 'data/repositories/followed_artists_repository.dart';
+import 'data/repositories/local_repository.dart';
+import 'data/repositories/music_repository.dart';
 import 'data/services/app_cache.dart';
 import 'data/services/audio_cache_service.dart';
+import 'data/services/audio_handler.dart';
 import 'data/services/download_service.dart';
 import 'data/services/listening_stats_service.dart';
 import 'data/services/yt_service.dart';
-import 'data/repositories/local_repository.dart';
-import 'data/repositories/followed_artists_repository.dart';
-import 'data/repositories/music_repository.dart';
-import 'data/services/audio_handler.dart';
 import 'providers/cache_providers.dart';
 import 'providers/downloads_providers.dart';
+import 'providers/followed_artists_providers.dart';
+import 'providers/library_providers.dart';
 import 'providers/music_providers.dart';
 import 'providers/player_providers.dart';
-import 'providers/library_providers.dart';
-import 'providers/followed_artists_providers.dart';
 
 late final YtService ytService;
 late final MusicRepository musicRepository;
@@ -144,7 +144,7 @@ Future<void> main() async {
           'Controles de reproducción de Simple Music',
       androidNotificationIcon: 'drawable/ic_stat_music',
       notificationColor: Color(0xFF2563EB),
-      androidNotificationOngoing: false,
+      androidNotificationOngoing: true,
       androidStopForegroundOnPause: true,
       androidNotificationClickStartsActivity: true,
       androidShowNotificationBadge: false,

@@ -1,14 +1,15 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../core/utils/artwork_url.dart';
 import '../../core/theme/glass/glass_surface.dart';
+import '../../core/utils/artwork_url.dart';
+import '../../providers/downloads_providers.dart';
 import '../../providers/player_providers.dart';
 import 'album_art.dart';
 
@@ -163,8 +164,14 @@ class MiniPlayer extends ConsumerWidget {
                                       Hero(
                                         tag: 'art-${song.id}',
                                         child: AlbumArt(
-                                          url: song.artworkUrl,
-                                          fallbackUrl: song.thumbnailUrl,
+                                          url:
+                                              ref
+                                                  .read(downloadServiceProvider)
+                                                  .localArtworkUri(song.id) ??
+                                              song.artworkUrl,
+                                          fallbackUrl:
+                                              song.artworkUrl ??
+                                              song.thumbnailUrl,
                                           size: 48,
                                           radius: 11,
                                         ),

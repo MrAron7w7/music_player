@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 import 'dart:math' as math;
 
 // `AudioDeviceType` sigue marcado como experimental en audio_session, pero es
@@ -200,6 +201,7 @@ class MusicAudioHandler extends BaseAudioHandler
   bool _preparingCrossfade = false;
   bool _startingCrossfade = false;
   int? _preparedNextIndex;
+  String? _warmedNext;
   Set<AudioDevice> _lastDevices = {};
   bool _devicesInitialized = false;
   StreamSubscription? _interruptionSubscription;
@@ -453,15 +455,19 @@ class MusicAudioHandler extends BaseAudioHandler
   // ---------------------------------------------------------------------------
 
   MediaItem _mediaItem(SongModel song, {Duration? duration}) {
-    // La notificación sólo necesita una portada pequeña; la UI usa la versión
-    // de alta resolución desde `extras['song']`.
+    // Si la canción está descargada y tiene portada local, úsala para que la
+    // notificación también muestre la carátula sin conexión.
+    final localArt = downloads?.artworkFileFor(song.id);
     final artUrl = artworkUrlForSize(song.artworkUrl, targetSize: 480);
+    final artUri = localArt != null
+        ? Uri.file(localArt.path)
+        : (artUrl == null ? null : Uri.tryParse(artUrl));
     return MediaItem(
       id: song.id,
       title: song.title,
       artist: song.artists.join(', '),
       album: song.album,
-      artUri: artUrl == null ? null : Uri.tryParse(artUrl),
+      artUri: artUri,
       duration: duration ?? song.duration,
       extras: {
         if (song.thumbnailUrl != null) 'fallbackArtworkUrl': song.thumbnailUrl,
@@ -537,7 +543,15 @@ class MusicAudioHandler extends BaseAudioHandler
             name: 'toggleFavorite',
           ),
         ],
-        systemActions: const {MediaAction.seek},
+        systemActions: const {
+          MediaAction.playPause,
+          MediaAction.play,
+          MediaAction.pause,
+          MediaAction.skipToPrevious,
+          MediaAction.skipToNext,
+          MediaAction.seek,
+          MediaAction.stop,
+        },
         androidCompactActionIndices: const [1, 2, 3],
         processingState: processing,
         playing: playing,
@@ -623,35 +637,36 @@ class MusicAudioHandler extends BaseAudioHandler
         'Esta canción no está disponible sin conexión.',
       );
     }
-    if (!await _refreshConnectivity()) throw const _NoConnection();
+    if (_online != true && !await _refreshConnectivity()) {
+      throw const _NoConnection();
+    }
 
-    // Aunque se prueben varias calidades, el usuario no debe esperar más de
-    // ~25 s en total. Si la red está caída, se muestra el error y se permite
-    // reintentar en lugar de encadenar esperas por cada calidad.
-    final deadline = DateTime.now().add(const Duration(seconds: 26));
-    for (final quality in MusicRepository.fallbackChain(preferred)) {
-      final remaining = deadline.difference(DateTime.now());
-      if (remaining <= Duration.zero) break;
-      Uri? uri;
-      try {
-        uri = await repository
-            .getAudioStreamUrl(
-              song.id,
-              quality: quality,
-              forceRefresh: forceRefresh || quality != preferred,
-              requireWatchPage: requireWatchPage || quality != preferred,
-            )
-            .timeout(remaining, onTimeout: () => null);
-      } on _NoConnection {
-        rethrow;
-      }
-      if (uri != null) {
-        return AudioSource.uri(uri, tag: _mediaItem(song));
-      }
+    // Todas las calidades se eligen del mismo manifiesto. Repetir su
+    // resolución por calidad añade peticiones sin mejorar la recuperación.
+    final uri = await repository
+        .getAudioStreamUrl(
+          song.id,
+          quality: preferred,
+          forceRefresh: forceRefresh,
+          requireWatchPage: requireWatchPage,
+        )
+        .timeout(const Duration(seconds: 26), onTimeout: () => null);
+    if (uri != null) {
+      return AudioSource.uri(uri, tag: _mediaItem(song));
     }
     throw const _PlaybackFailure(
       'No se pudo reproducir esta canción. Inténtalo de nuevo.',
     );
+  }
+
+  Future<T> _tracePlayback<T>(String name, Future<T> Function() action) async {
+    if (!kDebugMode && !kProfileMode) return action();
+    final task = developer.TimelineTask()..start(name);
+    try {
+      return await action();
+    } finally {
+      task.finish();
+    }
   }
 
   Future<void> _loadCurrent({
@@ -664,6 +679,7 @@ class MusicAudioHandler extends BaseAudioHandler
     final song = _queueSongs[_currentIndex];
     final downloadedFile = downloads?.fileFor(song.id);
     final requestId = ++_playRequestId;
+    _warmedNext = null;
     _playIntent = autoPlay;
     _needsLoad = true;
     _isResolvingStream = true;
@@ -680,20 +696,28 @@ class MusicAudioHandler extends BaseAudioHandler
         _active.stop().catchError((_) {}),
         _active.setVolume(1).catchError((_) {}),
       ]);
-      final source = await _sourceFor(song, preferred: repository.quality);
+      final source = await _tracePlayback(
+        'music.resolveSource',
+        () => _sourceFor(song, preferred: repository.quality),
+      );
       await preparation;
       if (requestId != _playRequestId) return;
 
       try {
-        await _active
-            .setAudioSource(source)
-            .timeout(
-              downloads?.fileFor(song.id) != null
-                  ? const Duration(seconds: 12)
-                  : const Duration(seconds: 30),
-            );
-        await _active.setSpeed(_speed);
-        await _standby.setSpeed(_speed);
+        await _tracePlayback(
+          'music.preparePlayer',
+          () => _active
+              .setAudioSource(source)
+              .timeout(
+                downloads?.fileFor(song.id) != null
+                    ? const Duration(seconds: 12)
+                    : const Duration(seconds: 30),
+              ),
+        );
+        if (_active.speed != _speed) await _active.setSpeed(_speed);
+        if (_standby.speed != _speed) {
+          unawaited(_standby.setSpeed(_speed).catchError((_) {}));
+        }
       } catch (error) {
         if (downloadedFile != null) rethrow;
         // La URL pudo caducar: se reintenta una vez con URL fresca.
@@ -709,8 +733,10 @@ class MusicAudioHandler extends BaseAudioHandler
         await _active
             .setAudioSource(retry)
             .timeout(const Duration(seconds: 30));
-        await _active.setSpeed(_speed);
-        await _standby.setSpeed(_speed);
+        if (_active.speed != _speed) await _active.setSpeed(_speed);
+        if (_standby.speed != _speed) {
+          unawaited(_standby.setSpeed(_speed).catchError((_) {}));
+        }
       }
       if (requestId != _playRequestId) return;
 
@@ -789,7 +815,11 @@ class MusicAudioHandler extends BaseAudioHandler
         );
         return;
       }
-      await _active.play();
+      unawaited(
+        _active.play().catchError((Object error) {
+          _publishPlaybackError(error);
+        }),
+      );
       _emitPlaying(true);
       if (recordPlay) {
         final song = currentSong;
@@ -1030,22 +1060,42 @@ class MusicAudioHandler extends BaseAudioHandler
         await _session.setActive(true);
         await old.setVolume(1);
         await _active.setVolume(0);
-        await _active.play();
+        unawaited(
+          _active.play().catchError((Object error) {
+            _publishPlaybackError(error);
+          }),
+        );
         _emitPlaying(true);
         _positionController.add(_active.position);
         _emitDuration(_active.duration);
         _broadcastState();
         final fadeMs = _crossfadeDuration.inMilliseconds.clamp(800, 12000);
-        const step = 60;
-        var elapsed = 0;
+        const step = 100;
+        final fadeClock = Stopwatch()..start();
+        var updatingVolume = false;
         _fadeTimer?.cancel();
         _fadeTimer = Timer.periodic(const Duration(milliseconds: step), (
           timer,
-        ) {
-          elapsed += step;
-          final progress = (elapsed / fadeMs).clamp(0.0, 1.0);
-          unawaited(_active.setVolume(progress).catchError((_) {}));
-          unawaited(old.setVolume(1 - progress).catchError((_) {}));
+        ) async {
+          if (updatingVolume) return;
+          final progress = (fadeClock.elapsedMilliseconds / fadeMs).clamp(
+            0.0,
+            1.0,
+          );
+          updatingVolume = true;
+          try {
+            await Future.wait([
+              _active.setVolume(progress),
+              old.setVolume(1 - progress),
+            ]);
+          } catch (_) {
+          } finally {
+            updatingVolume = false;
+          }
+          if (!identical(_fadingPlayer, old)) {
+            timer.cancel();
+            return;
+          }
           if (progress >= 1) {
             timer.cancel();
             unawaited(_finishCrossfade());
@@ -1112,6 +1162,7 @@ class MusicAudioHandler extends BaseAudioHandler
     }
     if (_active.playing && !_needsLoad) {
       final seconds = _active.position.inSeconds;
+      if (seconds >= 2) _warmNextSource();
       _listeningTracker.tick(currentSong, seconds);
       final second = seconds;
       if (second != _lastSavedSecond && second % 10 == 0) {
@@ -1121,6 +1172,32 @@ class MusicAudioHandler extends BaseAudioHandler
       unawaited(_maybePrepareCrossfade());
       unawaited(_maybeStartCrossfade());
     }
+  }
+
+  /// Prepara únicamente la URL de la próxima pista en Wi-Fi. No descarga
+  /// audio ni ocupa el segundo reproductor usado por el crossfade.
+  void _warmNextSource() {
+    final next = _currentIndex + 1;
+    if (!_connectivityGate.canPrefetch ||
+        _offlineNow ||
+        next >= _queueSongs.length ||
+        _settings.get('prefetchAudio', defaultValue: false) == true) {
+      return;
+    }
+    final song = _queueSongs[next];
+    final key = '${currentSong?.id}:${song.id}';
+    if (_warmedNext == key) return;
+    _warmedNext = key;
+    if (downloads?.isDownloaded(song.id) == true ||
+        repository.audioCache?.cachedFile(song.id) != null) {
+      return;
+    }
+    unawaited(
+      repository
+          .getAudioStreamUrl(song.id, quality: repository.quality)
+          .then<void>((_) {})
+          .catchError((_) {}),
+    );
   }
 
   Future<void> _flushListening() => _listeningTracker.flush(currentSong);

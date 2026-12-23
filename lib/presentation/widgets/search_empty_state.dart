@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Acción contextual mostrada en un estado vacío del buscador.
 class SearchEmptyAction {

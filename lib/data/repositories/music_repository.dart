@@ -45,7 +45,7 @@ class MusicRepository {
     _inFlight[key] = request;
     try {
       final uri = await request;
-      if (uri != null) {
+      if (uri != null && identical(_inFlight[key], request)) {
         _streamCache[key] = (
           uri: uri,
           expiresAt: DateTime.now().add(const Duration(minutes: 20)),
@@ -56,7 +56,7 @@ class MusicRepository {
       }
       return uri;
     } finally {
-      _inFlight.remove(key);
+      if (identical(_inFlight[key], request)) _inFlight.remove(key);
     }
   }
 
@@ -79,7 +79,7 @@ class MusicRepository {
     try {
       final manifest = await explode.videos.streams
           .getManifest(id, requireWatchPage: requireWatchPage)
-          .timeout(const Duration(seconds: 11));
+          .timeout(const Duration(seconds: 8));
       return manifest.audioOnly.isEmpty ? null : manifest;
     } catch (_) {
       // Cualquier fallo de un cliente de YouTube se trata como "sin
@@ -95,14 +95,13 @@ class MusicRepository {
     AudioQuality quality, {
     bool requireWatchPage = false,
   }) async {
-    for (var attempt = 0; attempt < 2; attempt++) {
-      // El cliente VisionOS no necesita la watch page para resolver el
-      // manifiesto, y saltarla ahorra una petición (~300 ms). Si falla, se
-      // reintenta con la watch page, que es la ruta más compatible.
-      var manifest = await _manifest(id, requireWatchPage: requireWatchPage);
-      if (manifest == null && !requireWatchPage) {
-        manifest = await _manifest(id, requireWatchPage: true);
-      }
+    // La calidad se selecciona del manifiesto obtenido. Solo se consulta
+    // otra ruta cuando el manifiesto no está disponible.
+    final routes = requireWatchPage
+        ? const [true, true]
+        : const [false, true, true];
+    for (var attempt = 0; attempt < routes.length; attempt++) {
+      final manifest = await _manifest(id, requireWatchPage: routes[attempt]);
       if (manifest != null) {
         final streams = manifest.audioOnly.toList()
           ..sort(
@@ -114,10 +113,10 @@ class MusicRepository {
           AudioQuality.medium => streams.length ~/ 2,
           AudioQuality.low => streams.length - 1,
         };
-        return streams[index.clamp(0, streams.length - 1)].url;
+        return streams[index].url;
       }
-      if (attempt == 0) {
-        await Future<void>.delayed(const Duration(milliseconds: 450));
+      if (attempt == routes.length - 2) {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
       }
     }
     return null;

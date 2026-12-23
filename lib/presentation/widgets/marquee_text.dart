@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A single-line title that scrolls gently only when it does not fit.
 class MarqueeText extends StatefulWidget {

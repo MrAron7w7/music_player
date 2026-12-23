@@ -2,24 +2,27 @@ import 'dart:math' as math;
 
 import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/utils/artwork_url.dart';
 import '../../data/models/song_model.dart';
 import '../../providers/downloads_providers.dart';
 import '../../providers/library_providers.dart';
+import '../../providers/motion_art_providers.dart';
 import '../../providers/music_providers.dart';
 import '../../providers/player_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../widgets/album_art.dart';
+import '../widgets/audio_spectrum.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/lyrics_sheet.dart';
 import '../widgets/marquee_text.dart';
 import '../widgets/player_controls.dart';
 import '../widgets/player_seek_bar.dart';
+import '../widgets/song_canvas_background.dart';
 
 /// Filtro local para la cola de reproducción. Se reinicia cada vez que se abre
 /// el panel para no ocultar canciones de forma inesperada.
@@ -661,6 +664,26 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
     }
 
     final theme = Theme.of(context);
+    final artwork =
+        artworkUrlForSize(
+          song.artworkUrl ?? song.thumbnailUrl,
+          targetSize: 800,
+        ) ??
+        song.artworkUrl ??
+        song.thumbnailUrl;
+    final playing = ref.watch(isPlayingProvider).valueOrNull ?? false;
+    final motionEnabled = ref.watch(onlineMotionArtEnabledProvider);
+    final canvasUrl =
+        playing &&
+            motionEnabled &&
+            !ref.watch(offlineModeProvider) &&
+            !MediaQuery.disableAnimationsOf(context)
+        ? ref.watch(onlineMotionArtProvider(song)).valueOrNull
+        : null;
+    final showSpectrum = ref.watch(audioVisualizerEnabledProvider) && playing;
+    final sessionId = showSpectrum
+        ? ref.watch(audioSpectrumSessionProvider(song.id)).valueOrNull
+        : null;
     final colors = theme.colorScheme;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final dynamicTheme = ref.watch(dynamicThemeProvider);
@@ -702,13 +725,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
               if (song.artworkUrl != null || song.thumbnailUrl != null)
                 RepaintBoundary(
                   child: CachedNetworkImage(
-                    imageUrl:
-                        artworkUrlForSize(
-                          song.artworkUrl ?? song.thumbnailUrl,
-                          targetSize: 800,
-                        ) ??
-                        song.artworkUrl ??
-                        song.thumbnailUrl!,
+                    imageUrl: artwork!,
                     fit: BoxFit.cover,
                     memCacheWidth: 800,
                     maxWidthDiskCache: 800,
@@ -718,6 +735,14 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                         : const Duration(milliseconds: 140),
                     errorWidget: (context, url, error) =>
                         ColoredBox(color: immersiveBase),
+                  ),
+                ),
+              if (!reduceMotion && canvasUrl != null)
+                Positioned.fill(
+                  child: SongCanvasBackground(
+                    key: ValueKey(canvasUrl),
+                    url: canvasUrl,
+                    playing: playing,
                   ),
                 ),
               AnimatedContainer(
@@ -814,7 +839,53 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                           .skipToPrevious();
                                     }
                                   },
-                                  child: SizedBox(height: artSize * 1),
+                                  child: SizedBox(
+                                    height: artSize,
+                                    width: artSize,
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        if (canvasUrl == null)
+                                          AnimatedSwitcher(
+                                            duration: reduceMotion
+                                                ? Duration.zero
+                                                : const Duration(
+                                                    milliseconds: 350,
+                                                  ),
+                                            transitionBuilder:
+                                                (child, animation) =>
+                                                    FadeTransition(
+                                                      opacity: animation,
+                                                      child: ScaleTransition(
+                                                        scale: Tween<double>(
+                                                          begin: .96,
+                                                          end: 1,
+                                                        ).animate(animation),
+                                                        child: child,
+                                                      ),
+                                                    ),
+                                            child: ClipRRect(
+                                              key: ValueKey(song.id),
+                                              borderRadius:
+                                                  BorderRadius.circular(22),
+                                              child: null,
+                                            ),
+                                          ),
+                                        if (sessionId != null &&
+                                            sessionId > 0 &&
+                                            !reduceMotion)
+                                          Positioned(
+                                            left: 18,
+                                            right: 18,
+                                            bottom: 16,
+                                            height: 36,
+                                            child: AudioSpectrum(
+                                              sessionId: sessionId,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                                 const SizedBox(height: 18),
                                 Row(

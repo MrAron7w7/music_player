@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/home_models.dart';
 import '../../data/models/song_model.dart';
@@ -99,7 +99,9 @@ class _MixContent extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  mix.isOffline ? '${mix.subtitle} · Sin conexión' : mix.subtitle,
+                  mix.isOffline
+                      ? '${mix.subtitle} · Sin conexión'
+                      : mix.subtitle,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

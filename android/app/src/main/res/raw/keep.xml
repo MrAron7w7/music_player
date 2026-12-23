@@ -7,4 +7,4 @@
     y la app se cierra.
 -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/ic_stat_music,@drawable/audio_service_*" />
+    tools:keep="@drawable/ic_stat_music,@drawable/ic_shuffle,@drawable/ic_shuffle_on,@drawable/ic_favorite,@drawable/ic_favorite_border,@drawable/audio_service_*" />

@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../data/models/song_model.dart';
-import '../../data/models/public_playlist_model.dart';
-import '../../data/repositories/music_repository.dart' show AudioQuality;
 import '../../core/utils/extensions.dart';
+import '../../data/models/public_playlist_model.dart';
+import '../../data/models/song_model.dart';
+import '../../data/repositories/music_repository.dart' show AudioQuality;
 import '../../providers/downloads_providers.dart';
 import '../../providers/library_providers.dart';
 import '../../providers/player_providers.dart';

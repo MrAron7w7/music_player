@@ -7,6 +7,7 @@ import 'package:hive/hive.dart';
 
 import '../models/song_model.dart';
 import '../repositories/music_repository.dart' show AudioQuality;
+import '../../core/utils/artwork_url.dart';
 
 /// Una canción descargada de forma explícita por el usuario.
 @immutable
@@ -19,6 +20,7 @@ class DownloadEntry {
     this.quality = 'high',
     this.extension = 'audio',
     this.expectedBytes,
+    this.artworkPath,
   });
 
   final SongModel song;
@@ -27,6 +29,7 @@ class DownloadEntry {
   final String quality;
   final String extension;
   final int? expectedBytes;
+  final String? artworkPath;
 
   factory DownloadEntry.fromJson(Map<String, dynamic> json) => DownloadEntry(
     song: SongModel.fromJson(
@@ -39,6 +42,7 @@ class DownloadEntry {
         ? json['extension'] as String
         : 'audio',
     expectedBytes: (json['expectedBytes'] as num?)?.toInt(),
+    artworkPath: json['artworkPath'] as String?,
   );
 
   Map<String, dynamic> toJson() => {
@@ -48,6 +52,7 @@ class DownloadEntry {
     'quality': quality,
     'extension': extension,
     'expectedBytes': expectedBytes,
+    'artworkPath': artworkPath,
   };
 }
 
@@ -83,6 +88,8 @@ class DownloadService {
   final bool Function() wifiOnly;
 
   static const int minValidBytes = 32 * 1024;
+  static const int minArtworkBytes = 1024;
+  static const int maxArtworkBytes = 5 * 1024 * 1024;
   static const int maxFileBytes = 80 * 1024 * 1024;
 
   final Map<String, DownloadEntry> _entries = {};
@@ -118,6 +125,29 @@ class DownloadService {
 
   File _fileFor(String id, [String extension = 'audio']) =>
       File('${directory.path}${Platform.pathSeparator}$id.$extension');
+
+  File _artworkFileFor(String id) =>
+      File('${directory.path}${Platform.pathSeparator}$id.jpg');
+
+  File? artworkFileFor(String id) {
+    if (id.isEmpty) return null;
+    final entry = _entries[id];
+    final candidates = <File>[
+      if (entry?.artworkPath != null && entry!.artworkPath!.isNotEmpty)
+        File(entry.artworkPath!),
+      _artworkFileFor(id),
+    ];
+    for (final file in candidates) {
+      try {
+        if (file.existsSync() && file.lengthSync() >= minArtworkBytes) {
+          return file;
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  String? localArtworkUri(String id) => artworkFileFor(id)?.uri.toString();
 
   File? fileFor(String id) {
     if (id.isEmpty) return null;
@@ -176,6 +206,107 @@ class DownloadService {
       ..clear()
       ..addAll(loaded);
     _emit();
+    unawaited(_backfillArtwork());
+  }
+
+  Future<void> _backfillArtwork() async {
+    final missing = _entries.values
+        .where((entry) => artworkFileFor(entry.song.id) == null)
+        .toList(growable: false);
+    if (missing.isEmpty) return;
+
+    var updatedAny = false;
+    for (final entry in missing) {
+      final id = entry.song.id;
+      if (!_entries.containsKey(id)) continue;
+      final savedPath = await _downloadArtwork(entry.song);
+      if (savedPath == null) continue;
+      final current = _entries[id];
+      if (current == null) {
+        await _delete(File(savedPath));
+        continue;
+      }
+      final updated = DownloadEntry(
+        song: current.song,
+        bytes: current.bytes,
+        createdAt: current.createdAt,
+        quality: current.quality,
+        extension: current.extension,
+        expectedBytes: current.expectedBytes,
+        artworkPath: savedPath,
+      );
+      _entries[id] = updated;
+      await box.put(id, updated.toJson());
+      updatedAny = true;
+    }
+    if (updatedAny) _emit();
+  }
+
+  Future<String?> _downloadArtwork(SongModel song) async {
+    if (song.id.isEmpty) return null;
+    final candidates = <String>{
+      if (song.artworkUrl != null)
+        ?artworkUrlForSize(song.artworkUrl, targetSize: 720),
+      if (song.artworkUrl != null && song.artworkUrl!.isNotEmpty)
+        song.artworkUrl!,
+      if (song.thumbnailUrl != null && song.thumbnailUrl!.isNotEmpty)
+        song.thumbnailUrl!,
+    };
+    if (candidates.isEmpty) return null;
+
+    final target = _artworkFileFor(song.id);
+    final temp = File('${target.path}.part');
+    for (final rawUrl in candidates) {
+      final uri = Uri.tryParse(rawUrl);
+      if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) {
+        continue;
+      }
+      IOSink? sink;
+      try {
+        final request = await _client.getUrl(uri);
+        final response = await request.close().timeout(
+          const Duration(seconds: 10),
+        );
+        if (response.statusCode != HttpStatus.ok) continue;
+        final contentType = response.headers.contentType?.mimeType;
+        if (contentType != null && !contentType.startsWith('image/')) {
+          continue;
+        }
+        var written = 0;
+        sink = temp.openWrite();
+        final output = sink;
+        await for (final chunk in response) {
+          written += chunk.length;
+          if (written > maxArtworkBytes) {
+            await output.close();
+            sink = null;
+            await _delete(temp);
+            break;
+          }
+          output.add(chunk);
+        }
+        if (sink == null) continue;
+        await output.flush();
+        await output.close();
+        sink = null;
+        if (written < minArtworkBytes) {
+          await _delete(temp);
+          continue;
+        }
+        if (target.existsSync()) await target.delete();
+        await temp.rename(target.path);
+        return target.path;
+      } catch (_) {
+        await _delete(temp);
+      } finally {
+        if (sink != null) {
+          try {
+            await sink.close();
+          } catch (_) {}
+        }
+      }
+    }
+    return null;
   }
 
   /// Refreshes in-memory entries after a validated backup restore without
@@ -202,6 +333,7 @@ class DownloadService {
       ..clear()
       ..addAll(loaded);
     _emit();
+    unawaited(_backfillArtwork());
   }
 
   Future<bool> _networkAllowsDownload() async {
@@ -331,6 +463,8 @@ class DownloadService {
       if (finalTarget.existsSync()) await finalTarget.delete();
       await temp.rename(finalTarget.path);
 
+      final artworkPath = await _downloadArtwork(song);
+
       final entry = DownloadEntry(
         song: song,
         bytes: written,
@@ -338,6 +472,7 @@ class DownloadService {
         quality: quality.name,
         extension: extension,
         expectedBytes: total > 0 ? total : written,
+        artworkPath: artworkPath,
       );
       _entries[song.id] = entry;
       await box.put(song.id, entry.toJson());
@@ -403,8 +538,13 @@ class DownloadService {
     _progress.remove(songId);
     await box.delete(songId);
     if (entry != null) await _delete(_fileFor(songId, entry.extension));
+    if (entry?.artworkPath != null && entry!.artworkPath!.isNotEmpty) {
+      await _delete(File(entry.artworkPath!));
+    }
     await _delete(_fileFor(songId));
+    await _delete(_artworkFileFor(songId));
     await _delete(File('${_fileFor(songId).path}.part'));
+    await _delete(File('${_artworkFileFor(songId).path}.part'));
     _emit();
     _emitProgress(force: true);
   }
